@@ -1,0 +1,94 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { isPermission, TENANT_ROLE_TEMPLATES, type InviteMemberInput, type TenantRoleKey } from "@shikkhadesk/shared";
+import { AuditService } from "../audit/audit.service.js";
+import { canDelegate } from "../authz/access-policy.js";
+import type { Principal, ResourceScope } from "../authz/principal.js";
+import { AppException } from "../common/app-exception.js";
+import { CONTROL_DB } from "../database/tokens.js";
+import type { ControlPrismaClient } from "../database/prisma.factory.js";
+import { NotificationPort } from "./notifications.js";
+
+/**
+ * Membership lifecycle operations that must touch the GLOBAL identity tables
+ * (users, refresh tokens). Every query is pinned to principal.tenant.tenantId.
+ */
+@Injectable()
+export class MembershipAdminService {
+  constructor(
+    @Inject(CONTROL_DB) private readonly db: ControlPrismaClient,
+    private readonly audit: AuditService,
+    private readonly notifications: NotificationPort,
+  ) {}
+
+  /** FR-003: invite a person, with privilege-escalation checks on every role granted. */
+  async invite(principal: Principal, input: InviteMemberInput) {
+    const tenantId = principal.tenant!.tenantId;
+    const roles = await this.db.role.findMany({
+      where: { tenantId, key: { in: input.roles.map((r) => r.roleKey) } },
+      select: { id: true, key: true, permissions: { select: { permissionKey: true } } },
+    });
+    const grants: { roleId: string; scopeType: "TENANT" | "INSTITUTION" | "CAMPUS"; institutionId: string | null; campusId: string | null }[] = [];
+
+    for (const a of input.roles) {
+      const role = roles.find((r) => r.key === a.roleKey);
+      if (!role) throw new AppException("VALIDATION_FAILED", `Unknown role ${a.roleKey}.`);
+      if (!TENANT_ROLE_TEMPLATES[a.roleKey as TenantRoleKey].allowedScopes.includes(a.scopeType)) {
+        throw new AppException("VALIDATION_FAILED", `${a.roleKey} cannot be granted at ${a.scopeType} scope.`);
+      }
+      let target: ResourceScope = {};
+      let institutionId: string | null = null;
+      let campusId: string | null = null;
+      if (a.scopeType === "INSTITUTION") {
+        const inst = a.institutionId && (await this.db.institution.findFirst({ where: { id: a.institutionId, tenantId }, select: { id: true } }));
+        if (!inst) throw new AppException("VALIDATION_FAILED", "Institution not found in this tenant.");
+        institutionId = inst.id;
+        target = { institutionId };
+      } else if (a.scopeType === "CAMPUS") {
+        const campus = a.campusId && (await this.db.campus.findFirst({ where: { id: a.campusId, tenantId }, select: { id: true, institutionId: true } }));
+        if (!campus) throw new AppException("VALIDATION_FAILED", "Campus not found in this tenant.");
+        campusId = campus.id;
+        institutionId = campus.institutionId;
+        target = { campusId, institutionId };
+      }
+      const perms = role.permissions.map((p) => p.permissionKey).filter(isPermission);
+      if (!canDelegate(principal, perms, a.scopeType === "TENANT" ? {} : target) || (a.scopeType === "TENANT" && !principal.tenant!.grants.some((g) => g.scopeType === "TENANT"))) {
+        throw new AppException("FORBIDDEN", `You can’t grant ${a.roleKey} at this scope.`);
+      }
+      grants.push({ roleId: role.id, scopeType: a.scopeType, institutionId, campusId });
+    }
+
+    const where = input.identifier.includes("@") ? { email: input.identifier } : { phone: input.identifier };
+    const result = await this.db.$transaction(async (tx) => {
+      const user =
+        (await tx.user.findUnique({ where, select: { id: true, passwordHash: true } })) ??
+        (await tx.user.create({ data: { ...where, fullName: input.fullName }, select: { id: true, passwordHash: true } }));
+      const existing = await tx.membership.findUnique({ where: { tenantId_userId: { tenantId, userId: user.id } }, select: { id: true } });
+      if (existing) throw new AppException("CONFLICT", "This person is already a member.");
+      // Existing users with a password join immediately; new people activate via a set-password link.
+      const active = !!user.passwordHash;
+      const membership = await tx.membership.create({
+        data: { tenantId, userId: user.id, status: active ? "ACTIVE" : "INVITED", activatedAt: active ? new Date() : null, createdById: principal.userId },
+        select: { id: true, status: true },
+      });
+      await tx.membershipRole.createMany({
+        data: grants.map((g) => ({ tenantId, membershipId: membership.id, grantedById: principal.userId, ...g })),
+      });
+      await this.audit.control(
+        { tenantId, actorUserId: principal.userId, action: "member.invited", targetType: "membership", targetId: membership.id, metadata: { roles: input.roles.map((r) => `${r.roleKey}@${r.scopeType}`) } },
+        tx,
+      );
+      return membership;
+    });
+
+    await this.notifications.send({ to: input.identifier, template: "member-invite", variables: { tenantId } });
+    return result;
+  }
+
+  /** Suspending/revoking a membership ends that user's sessions in this tenant immediately. */
+  async revokeTenantSessions(userId: string, tenantId: string, reason: string) {
+    await this.db.refreshToken.updateMany({
+      where: { userId, activeTenantId: tenantId, revokedAt: null },
+      data: { revokedAt: new Date(), revokedReason: reason },
+    });
+  }
+}

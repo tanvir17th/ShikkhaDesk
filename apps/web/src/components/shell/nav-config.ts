@@ -22,34 +22,14 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import type { Permission } from "@shikkhadesk/shared";
 import type { MessageKey } from "@/lib/i18n/messages";
 
 /**
  * Navigation is derived from PERMISSIONS, never from role names (FR-005, SRS §3).
  * Hiding an item is a convenience only — every route and API re-checks on the server.
  */
-export type Permission =
-  | "platform.tenants.read"
-  | "platform.billing.read"
-  | "platform.support.access"
-  | "platform.audit.read"
-  | "platform.health.read"
-  | "dashboard.read"
-  | "student.read"
-  | "admission.read"
-  | "staff.read"
-  | "academic.manage"
-  | "timetable.read"
-  | "attendance.record"
-  | "attendance.read"
-  | "exam.read"
-  | "marks.enter"
-  | "finance.read"
-  | "communication.send"
-  | "report.read"
-  | "tenant.settings"
-  | "portal.self"
-  | "audit.read";
+export type { Permission };
 
 export interface NavItem {
   key: MessageKey;
@@ -76,11 +56,11 @@ export const PERSONA_PERMISSIONS: Record<Persona, ReadonlySet<Permission>> = {
   admin: new Set([
     "dashboard.read", "student.read", "admission.read", "staff.read", "academic.manage",
     "timetable.read", "attendance.read", "exam.read", "finance.read", "communication.send",
-    "report.read", "tenant.settings", "audit.read",
+    "report.read", "tenant.settings.manage", "audit.read",
   ]),
   accountant: new Set(["dashboard.read", "student.read", "finance.read", "report.read"]),
   teacher: new Set(["dashboard.read", "timetable.read", "attendance.record", "marks.enter", "student.read"]),
-  portal: new Set(["portal.self"]),
+  portal: new Set(["portal.guardian"]),
 };
 
 /** Sidebar navigation (desktop / tablet). */
@@ -133,7 +113,7 @@ export const SIDEBAR_NAV: NavGroup[] = [
     key: "group.admin",
     items: [
       { key: "nav.audit", icon: ShieldCheck, href: "/audit", permission: "audit.read" },
-      { key: "nav.settings", icon: Settings, href: "/settings", permission: "tenant.settings" },
+      { key: "nav.settings", icon: Settings, href: "/settings", permission: "tenant.settings.manage" },
     ],
   },
 ];
@@ -148,11 +128,11 @@ export const BOTTOM_NAV: Partial<Record<Persona, NavItem[]>> = {
     { key: "nav.more", icon: MoreHorizontal, href: "/more", permission: "dashboard.read" },
   ],
   portal: [
-    { key: "nav.home", icon: Home, href: "/portal", permission: "portal.self" },
-    { key: "nav.attendance", icon: ClipboardCheck, href: "/portal/attendance", permission: "portal.self" },
-    { key: "nav.results", icon: GraduationCap, href: "/portal/results", permission: "portal.self" },
-    { key: "nav.fees", icon: Wallet, href: "/portal/fees", permission: "portal.self", badge: 1 },
-    { key: "nav.notices", icon: Bell, href: "/portal/notices", permission: "portal.self" },
+    { key: "nav.home", icon: Home, href: "/portal", permission: "portal.guardian" },
+    { key: "nav.attendance", icon: ClipboardCheck, href: "/portal/attendance", permission: "portal.guardian" },
+    { key: "nav.results", icon: GraduationCap, href: "/portal/results", permission: "portal.guardian" },
+    { key: "nav.fees", icon: Wallet, href: "/portal/fees", permission: "portal.guardian", badge: 1 },
+    { key: "nav.notices", icon: Bell, href: "/portal/notices", permission: "portal.guardian" },
   ],
 };
 

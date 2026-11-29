@@ -1,0 +1,94 @@
+import { Body, Controller, Get, HttpCode, HttpStatus, Post } from "@nestjs/common";
+import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
+import {
+  loginSchema,
+  passwordResetConfirmSchema,
+  passwordResetRequestSchema,
+  refreshSchema,
+  switchTenantSchema,
+  type LoginInput,
+  type RefreshInput,
+  type SwitchTenantInput,
+} from "@shikkhadesk/shared";
+import { z } from "zod";
+import { AllowAuthenticated, CurrentPrincipal, Public } from "../authz/decorators.js";
+import type { Principal } from "../authz/principal.js";
+import { AuthService } from "./auth.service.js";
+
+/** Strict per-IP limits on credential endpoints (SRS 10.1). */
+const AUTH_LIMIT = { default: { limit: 10, ttl: 60_000 } };
+
+@ApiTags("auth")
+@Controller({ path: "auth", version: "1" })
+export class AuthController {
+  constructor(private readonly auth: AuthService) {}
+
+  @Public()
+  @Throttle(AUTH_LIMIT)
+  @Post("login")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Sign in with email or mobile number (FR-001)" })
+  login(@Body({ schema: loginSchema }) body: LoginInput) {
+    return this.auth.login(body);
+  }
+
+  @Public()
+  @Throttle(AUTH_LIMIT)
+  @Post("refresh")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Rotate the refresh token and mint a new access token (FR-008)" })
+  refresh(@Body({ schema: refreshSchema }) body: RefreshInput) {
+    return this.auth.refresh(body.refreshToken);
+  }
+
+  @AllowAuthenticated()
+  @ApiBearerAuth()
+  @Post("switch-tenant")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Switch the active tenant; requires an ACTIVE membership (FR-006)" })
+  switchTenant(@CurrentPrincipal() p: Principal, @Body({ schema: switchTenantSchema }) body: SwitchTenantInput) {
+    return this.auth.switchTenant(p.userId, p.sessionId, body.tenantId);
+  }
+
+  @AllowAuthenticated()
+  @ApiBearerAuth()
+  @Get("me")
+  me(@CurrentPrincipal() p: Principal) {
+    return this.auth.me(p.userId, p.tenant?.tenantId ?? null);
+  }
+
+  @AllowAuthenticated()
+  @ApiBearerAuth()
+  @Post("logout")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async logout(@CurrentPrincipal() p: Principal) {
+    await this.auth.logout(p.userId, p.sessionId);
+  }
+
+  @AllowAuthenticated()
+  @ApiBearerAuth()
+  @Post("logout-all")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async logoutAll(@CurrentPrincipal() p: Principal) {
+    await this.auth.logoutAll(p.userId);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post("password-reset/request")
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({ summary: "Request a reset link — identical response whether or not the account exists" })
+  async requestReset(@Body({ schema: passwordResetRequestSchema }) body: z.infer<typeof passwordResetRequestSchema>) {
+    await this.auth.requestPasswordReset(body.identifier);
+    return { status: "accepted" };
+  }
+
+  @Public()
+  @Throttle(AUTH_LIMIT)
+  @Post("password-reset/confirm")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async confirmReset(@Body({ schema: passwordResetConfirmSchema }) body: z.infer<typeof passwordResetConfirmSchema>) {
+    await this.auth.confirmPasswordReset(body.token, body.newPassword);
+  }
+}

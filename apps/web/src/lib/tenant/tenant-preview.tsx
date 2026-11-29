@@ -15,8 +15,8 @@ import {
   type TenantLocaleConfig,
 } from "@shikkhadesk/locale";
 import { deriveTenantAccent, tenantThemeCss, type TenantAccentResult } from "@shikkhadesk/ui-tokens";
-import { messages, type MessageKey } from "@/lib/i18n/messages";
-import { useLang } from "@/lib/prefs/preferences";
+import { useLocale, useTranslations } from "next-intl";
+import type { MessageKey } from "@/lib/i18n/messages";
 
 interface TenantPreviewState {
   accent: string | null;
@@ -43,7 +43,8 @@ interface TenantPreviewState {
 const Ctx = createContext<TenantPreviewState | null>(null);
 
 export function TenantPreviewProvider({ children }: { children: ReactNode }) {
-  const { lang } = useLang();
+  const lang = useLocale();
+  const translate = useTranslations();
   const [accent, setAccentState] = useState<string | null>(null);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [subdomain, setSubdomain] = useState("udayan");
@@ -72,7 +73,6 @@ export function TenantPreviewProvider({ children }: { children: ReactNode }) {
   }, [accentResult]);
 
   const value = useMemo<TenantPreviewState>(() => {
-    const dict = messages[lang];
     return {
       accent,
       accentResult,
@@ -91,10 +91,10 @@ export function TenantPreviewProvider({ children }: { children: ReactNode }) {
       multiInstitution,
       setMultiInstitution,
       fmt: createFormatter(lang, localeConfig),
-      t: (key) => dict[key] ?? messages.en[key],
+      t: (key) => translate(key),
       lang,
     };
-  }, [accent, accentResult, logoUrl, subdomain, localeConfig, multiTenantUser, multiInstitution, lang]);
+  }, [accent, accentResult, logoUrl, subdomain, localeConfig, multiTenantUser, multiInstitution, lang, translate]);
 
   return <Ctx value={value}>{children}</Ctx>;
 }

@@ -11,7 +11,11 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "tokens:build": "turbo run build --filter=@shikkhadesk/ui-tokens"
+    "tokens:build": "turbo run build --filter=@shikkhadesk/ui-tokens",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter @shikkhadesk/api db:deploy",
+    "db:seed": "pnpm --filter @shikkhadesk/api db:seed"
   },
   "devDependencies": {
     "turbo": "^2.11.13",

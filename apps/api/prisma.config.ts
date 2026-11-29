@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { defineConfig, env } from "prisma/config";
+import { defineConfig } from "prisma/config";
 
 /**
  * Migrations run as the schema OWNER (DATABASE_URL). The API itself connects with
@@ -12,6 +12,7 @@ export default defineConfig({
     seed: "tsx prisma/seed.ts",
   },
   datasource: {
-    url: env("DATABASE_URL"),
+    // Only migrate/seed need a URL; `prisma generate` (CI, build) works without one.
+    url: process.env.DATABASE_URL ?? "",
   },
 });

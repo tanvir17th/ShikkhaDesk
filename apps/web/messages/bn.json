@@ -1,0 +1,85 @@
+{
+  "app": {
+    "name": "শিক্ষাডেস্ক"
+  },
+  "nav": {
+    "dashboard": "ড্যাশবোর্ড",
+    "students": "শিক্ষার্থী",
+    "admissions": "ভর্তি",
+    "academics": "একাডেমিক",
+    "timetable": "রুটিন",
+    "attendance": "হাজিরা",
+    "exams": "পরীক্ষা ও ফলাফল",
+    "finance": "ফি ও হিসাব",
+    "communication": "যোগাযোগ",
+    "reports": "রিপোর্ট",
+    "settings": "সেটিংস",
+    "staff": "শিক্ষক ও কর্মী",
+    "tenants": "টেন্যান্ট",
+    "plans": "প্ল্যান ও বিলিং",
+    "support": "সাপোর্ট অ্যাক্সেস",
+    "audit": "অডিট লগ",
+    "platformHealth": "প্ল্যাটফর্ম স্বাস্থ্য",
+    "today": "আজ",
+    "marks": "নম্বর",
+    "classes": "ক্লাস",
+    "more": "আরও",
+    "home": "হোম",
+    "results": "ফলাফল",
+    "fees": "ফি",
+    "notices": "নোটিশ"
+  },
+  "group": {
+    "overview": "সারসংক্ষেপ",
+    "people": "মানুষ",
+    "academic": "একাডেমিক",
+    "finance": "হিসাব",
+    "engage": "যোগাযোগ",
+    "admin": "প্রশাসন",
+    "platform": "প্ল্যাটফর্ম"
+  },
+  "topbar": {
+    "search": "শিক্ষার্থী, ইনভয়েস, কর্মী খুঁজুন…",
+    "academicYear": "শিক্ষাবর্ষ",
+    "language": "ভাষা",
+    "theme": "থিম",
+    "notifications": "নোটিফিকেশন",
+    "switchTenant": "টেন্যান্ট পরিবর্তন",
+    "switchInstitution": "প্রতিষ্ঠান / ক্যাম্পাস"
+  },
+  "theme": {
+    "light": "লাইট",
+    "dark": "ডার্ক",
+    "system": "সিস্টেম"
+  },
+  "banner": {
+    "pastYear": "আপনি একটি পূর্ববর্তী শিক্ষাবর্ষ দেখছেন। রেকর্ড শুধু পড়া যাবে।",
+    "support": "সাপোর্ট সেশন চলছে:",
+    "expires": "মেয়াদ শেষ",
+    "end": "সেশন শেষ করুন"
+  },
+  "platform": {
+    "badge": "প্ল্যাটফর্ম"
+  },
+  "attendance": {
+    "title": "হাজিরা নিন",
+    "present": "উপস্থিত",
+    "absent": "অনুপস্থিত",
+    "late": "দেরি",
+    "excused": "ছুটি",
+    "submit": "হাজিরা জমা দিন",
+    "markAll": "সবাইকে উপস্থিত করুন"
+  },
+  "portal": {
+    "attendance": "এই মাসের হাজিরা",
+    "nextExam": "পরবর্তী পরীক্ষা",
+    "dues": "বকেয়া ফি",
+    "latestResult": "সর্বশেষ ফলাফল",
+    "pay": "এখনই পরিশোধ"
+  },
+  "common": {
+    "cancel": "বাতিল",
+    "confirm": "নিশ্চিত করুন",
+    "reason": "কারণ"
+  }
+}

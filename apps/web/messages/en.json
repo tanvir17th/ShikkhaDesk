@@ -1,0 +1,85 @@
+{
+  "app": {
+    "name": "ShikkhaDesk"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "students": "Students",
+    "admissions": "Admissions",
+    "academics": "Academics",
+    "timetable": "Timetable",
+    "attendance": "Attendance",
+    "exams": "Exams & Results",
+    "finance": "Fees & Finance",
+    "communication": "Communication",
+    "reports": "Reports",
+    "settings": "Settings",
+    "staff": "Staff",
+    "tenants": "Tenants",
+    "plans": "Plans & Billing",
+    "support": "Support Access",
+    "audit": "Audit Log",
+    "platformHealth": "Platform Health",
+    "today": "Today",
+    "marks": "Marks",
+    "classes": "Classes",
+    "more": "More",
+    "home": "Home",
+    "results": "Results",
+    "fees": "Fees",
+    "notices": "Notices"
+  },
+  "group": {
+    "overview": "Overview",
+    "people": "People",
+    "academic": "Academic",
+    "finance": "Finance",
+    "engage": "Engagement",
+    "admin": "Administration",
+    "platform": "Platform"
+  },
+  "topbar": {
+    "search": "Search students, invoices, staff…",
+    "academicYear": "Academic year",
+    "language": "Language",
+    "theme": "Theme",
+    "notifications": "Notifications",
+    "switchTenant": "Switch tenant",
+    "switchInstitution": "Institution / campus"
+  },
+  "theme": {
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "banner": {
+    "pastYear": "You are viewing a past academic year. Records are read-only.",
+    "support": "Support session in",
+    "expires": "expires",
+    "end": "End session"
+  },
+  "platform": {
+    "badge": "PLATFORM"
+  },
+  "attendance": {
+    "title": "Take attendance",
+    "present": "Present",
+    "absent": "Absent",
+    "late": "Late",
+    "excused": "Excused",
+    "submit": "Submit attendance",
+    "markAll": "Mark all present"
+  },
+  "portal": {
+    "attendance": "Attendance this month",
+    "nextExam": "Next exam",
+    "dues": "Outstanding dues",
+    "latestResult": "Latest result",
+    "pay": "Pay now"
+  },
+  "common": {
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "reason": "Reason"
+  }
+}

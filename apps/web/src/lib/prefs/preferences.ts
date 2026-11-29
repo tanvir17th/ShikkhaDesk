@@ -1,21 +1,19 @@
 "use client";
 
 /**
- * User display preferences (theme + UI language), persisted in cookies so a
- * future server can read them, and applied before first paint by PREFS_SCRIPT
- * (see app/layout.tsx). Reading cookies in the root layout would opt every
- * route out of static prerendering under Cache Components, so we don't.
+ * Theme preference, persisted in a cookie and applied before first paint by
+ * PREFS_SCRIPT (see app/[locale]/layout.tsx). Reading cookies in the root layout
+ * would opt every route out of static prerendering under Cache Components.
+ * Language is NOT a preference here: it lives in the URL (next-intl, /bn | /en).
  */
 import { useSyncExternalStore } from "react";
 
 export type ThemePref = "light" | "dark" | "system";
-export type LangPref = "en" | "bn";
 
 export const THEME_COOKIE = "sd-theme";
-export const LANG_COOKIE = "sd-lang";
 
 /** Runs synchronously in <head>. Keep it tiny and dependency-free. */
-export const PREFS_SCRIPT = `(function(){try{var d=document.documentElement,c=document.cookie;function g(n){var m=c.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):null}var t=g('${THEME_COOKIE}')||'system',l=g('${LANG_COOKIE}')||'en';var dk=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);d.classList.toggle('dark',dk);d.dataset.theme=t;d.lang=l==='bn'?'bn':'en'}catch(e){}})()`;
+export const PREFS_SCRIPT = `(function(){try{var d=document.documentElement,c=document.cookie;function g(n){var m=c.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):null}var t=g('${THEME_COOKIE}')||'system';var dk=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);d.classList.toggle('dark',dk);d.dataset.theme=t}catch(e){}})()`;
 
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
@@ -57,12 +55,6 @@ export function setTheme(theme: ThemePref) {
   emit();
 }
 
-export function setLang(lang: LangPref) {
-  document.documentElement.lang = lang;
-  writeCookie(LANG_COOKIE, lang);
-  emit();
-}
-
 export function useTheme() {
   const theme = useSyncExternalStore(subscribe, readTheme, () => "system" as ThemePref);
   const resolved = useSyncExternalStore(
@@ -71,18 +63,4 @@ export function useTheme() {
     (): "light" | "dark" => "light",
   );
   return { theme, resolved, setTheme };
-}
-
-/**
- * Preview-only: language comes from a cookie, so server HTML is English and
- * Bangla users see one client re-render. Production routing will put the
- * locale in the URL and render it on the server (Phase 2 i18n decision).
- */
-export function useLang() {
-  const lang = useSyncExternalStore(
-    subscribe,
-    () => (document.documentElement.lang === "bn" ? "bn" : "en") as LangPref,
-    () => "en" as LangPref,
-  );
-  return { lang, setLang };
 }

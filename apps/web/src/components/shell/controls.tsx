@@ -13,12 +13,18 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useLang, useTheme, type ThemePref } from "@/lib/prefs/preferences";
+import { useLocale } from "next-intl";
+import { useTransition } from "react";
+import { usePathname, useRouter } from "@/i18n/navigation";
+import { useTheme, type ThemePref } from "@/lib/prefs/preferences";
 import { useTenantPreview } from "@/lib/tenant/tenant-preview";
 import { cn } from "@/lib/utils";
 
 export function LangToggle({ className }: { className?: string }) {
-  const { lang, setLang } = useLang();
+  const lang = useLocale();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [pending, startTransition] = useTransition();
   const { t } = useTenantPreview();
   return (
     <div
@@ -31,7 +37,8 @@ export function LangToggle({ className }: { className?: string }) {
           key={l}
           role="radio"
           aria-checked={lang === l}
-          onClick={() => setLang(l)}
+          disabled={pending}
+          onClick={() => startTransition(() => router.replace(`${pathname}${window.location.hash}`, { locale: l, scroll: false }))}
           lang={l}
           className={cn(
             "h-full rounded-md px-2.5 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",

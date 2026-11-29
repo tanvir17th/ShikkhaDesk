@@ -7,22 +7,74 @@ Enterprise multi-tenant School & College Management SaaS (see SRS v1.1.0).
 ```
 apps/
   web/                 Next.js 16 (App Router, Cache Components) + Tailwind v4 + shadcn/ui (Radix)
+                       + next-intl (locale in URL: /bn/…, /en/…; Bangla default)
+  api/                 NestJS 12 (ESM) modular monolith · Prisma 7 + PostgreSQL 17 · Swagger
 packages/
+  shared/              Zod schemas, DTO types, enums, roles and the permission catalog
+                       (used by API validation, Swagger, web nav and — later — mobile)
   ui-tokens/           Palette, semantic tokens, WCAG contrast math, tenant accent derivation,
                        generated theme.css. Platform-agnostic (web now, React Native later).
   locale/              BN/EN formatting: digit systems by context, lakh/crore grouping,
                        money from integer minor units, institution timezone.
 ```
 
-## Commands
+## Getting started
 
 ```bash
 pnpm install
-pnpm dev          # http://localhost:3000 → /design-system
-pnpm build        # builds tokens (theme.css) then the web app
-pnpm test         # token contrast tests + locale formatting tests
-pnpm lint && pnpm typecheck
+cp apps/api/.env.example apps/api/.env   # then set JWT_ACCESS_SECRET
+pnpm db:up                                # Postgres 17 on localhost:5433 (docker compose)
+pnpm db:migrate                           # prisma migrate deploy (as schema owner)
+pnpm db:seed                              # 2 tenants + sample users; prints logins
+pnpm dev                                  # web :3000 (/bn/design-system) · api :4000/api/v1
 ```
+
+API docs (non-production only): http://localhost:4000/api/docs
+
+| Command | What it does |
+| --- | --- |
+| `pnpm build` | shared → tokens → api (prisma generate + nest build) → web |
+| `pnpm test` | unit tests + API integration tests (each run creates, migrates, seeds and drops its **own** throwaway database) |
+| `pnpm typecheck && pnpm lint` | all packages, including API tests |
+| `pnpm --filter @shikkhadesk/api db:reset` | wipe and re-migrate the **dev** DB (run it yourself — Prisma blocks AI agents from resetting databases) |
+
+Seeded logins all use `ShikkhaDesk@2026!` (dev only):
+
+| Login | Tenant | Roles |
+| --- | --- | --- |
+| superadmin@shikkhadesk.test | — | SAAS_SUPER_ADMIN |
+| principal@dhaka-ideal.test | Dhaka Ideal College | TENANT_OWNER |
+| admin@dhaka-ideal.test | Dhaka Ideal College | INSTITUTION_ADMIN @ institution |
+| mirpur.admin@dhaka-ideal.test | Dhaka Ideal College | CAMPUS_ADMIN @ Mirpur campus |
+| rahima.akter@example.test | both tenants | TEACHER + ACADEMIC_COORDINATOR (A), TEACHER (B) |
+| headmaster@ctg-model.test | Chattogram Model School | TENANT_OWNER |
+| 01911000301 (mobile) | Chattogram Model School | GUARDIAN |
+
+## Tenant isolation (Phase 2)
+
+Three independent layers — any one of them alone blocks cross-tenant access:
+
+1. **Application:** the tenant comes only from the verified session + an `ACTIVE` membership,
+   re-read from the DB on every request. Client-sent tenant ids are ignored. Global guards:
+   authenticate → deny-by-default permissions (`@RequirePermissions`, scoped ABAC).
+2. **Schema:** every tenant-owned table has `tenant_id`, `UNIQUE (tenant_id, id)` and
+   **composite** foreign keys, so a row physically cannot reference another tenant's row;
+   `tenant_id` is immutable (trigger).
+3. **PostgreSQL RLS:** forced on all tenant tables, keyed on `app.current_tenant_id`, set with
+   `set_config(…, is_local => true)` inside each transaction (`TenantDb.run`), so pooled
+   connections never carry context over.
+
+Database roles (created by `infra/postgres/init`; create equivalents in managed Postgres):
+
+| Role | Used by | Can |
+| --- | --- | --- |
+| `shikkhadesk_owner` | migrations, seed | DDL |
+| `shikkhadesk_app` | all tenant modules (`TenantDb`) | tenant data under RLS; no password hashes, tokens or audit edits |
+| `shikkhadesk_control` | Identity + Platform modules only | bypass RLS for login/refresh and the SaaS console; no DDL |
+
+**Rule for every new tenant-owned table:** `tenant_id` + `UNIQUE (tenant_id, id)` + composite FKs,
+immutability trigger, `ENABLE`/`FORCE` RLS with a `tenant_isolation` policy, explicit `GRANT`s.
+A test fails if any table with `tenant_id` lacks forced RLS.
 
 ## Phase 1 design decisions (approved)
 
@@ -40,9 +92,12 @@ pnpm lint && pnpm typecheck
 | Mobile | Responsive web / PWA first; tokens reused by React Native + Expo later. |
 | Super admin | `/platform` route group, guarded by `SAAS_SUPER_ADMIN`; can move to `admin.` subdomain at the proxy later. |
 
-## Known follow-ups (Phase 2)
+## Known follow-ups
 
-- Locale-prefixed, server-rendered i18n (the preview uses a cookie + client dictionary).
+- Wire the web app to the API (login page, session cookie handling, tenant picker).
+- Redis-backed rate limiting + principal cache before running more than one API instance.
+- Email/SMS provider adapters for `NotificationPort` (dev uses an in-memory outbox).
 - Replace the placeholder logo SVG (`apps/web/src/components/brand/logo.tsx`) with the official vector.
 - Server-side tenant resolution from subdomain → inline `tenantThemeCss()` in `<head>`.
+- Prisma 7.10's pg adapter logs a harmless `pg` deprecation warning for nested reads inside transactions (upstream).
 - PWA manifest + service worker for the teacher workspace.

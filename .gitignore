@@ -9,3 +9,8 @@ coverage
 !.env.example
 .DS_Store
 .vercel
+
+# Prisma client is generated on build/test
+apps/api/src/generated
+# Local-only test credentials for the docker-compose database (no real secrets)
+!apps/api/.env.test

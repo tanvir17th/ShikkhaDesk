@@ -1,0 +1,42 @@
+import { Module, StandardSchemaValidationPipe } from "@nestjs/common";
+import { APP_FILTER, APP_GUARD, APP_PIPE } from "@nestjs/core";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { PermissionsGuard } from "./authz/permissions.guard.js";
+import { AllExceptionsFilter } from "./common/http-exception.filter.js";
+import { ConfigModule } from "./config/config.module.js";
+import { DatabaseModule } from "./database/database.module.js";
+import { HealthController } from "./health.controller.js";
+import { AuthGuard } from "./identity/auth.guard.js";
+import { IdentityModule } from "./identity/identity.module.js";
+import { PlatformModule } from "./platform/platform.module.js";
+import { TenancyModule } from "./tenancy/tenancy.module.js";
+
+/**
+ * Modular monolith (SRS 11.1). Future domain modules (Student, Attendance, Finance…)
+ * plug in here and use TenantDb only — never CONTROL_DB.
+ */
+@Module({
+  imports: [
+    ConfigModule,
+    DatabaseModule,
+    // In-memory limiter for now; switch to Redis storage when the API scales horizontally (NFR-003).
+    ThrottlerModule.forRoot({
+      throttlers: [{ name: "default", ttl: 60_000, limit: 300 }],
+      skipIf: () => process.env.THROTTLE_DISABLED === "true",
+    }),
+    IdentityModule,
+    TenancyModule,
+    PlatformModule,
+  ],
+  controllers: [HealthController],
+  providers: [
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    // Nest 12 validates @Body({ schema }) etc. with any Standard Schema — our shared Zod schemas.
+    { provide: APP_PIPE, useValue: new StandardSchemaValidationPipe({ transform: true }) },
+    // Guard order matters: rate limit → authenticate → authorize (deny by default).
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useExisting: AuthGuard },
+    { provide: APP_GUARD, useClass: PermissionsGuard },
+  ],
+})
+export class AppModule {}
