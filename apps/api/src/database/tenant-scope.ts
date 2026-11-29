@@ -19,12 +19,17 @@ function assertScope(scope: DbScope) {
  * COMMIT/ROLLBACK, so a pooled connection can never carry one tenant's context into
  * the next request (SRS 7.3 "set and reset safely for every transaction").
  */
-export async function withTenant<T>(prisma: AppPrismaClient, scope: DbScope, fn: (tx: AppTx) => Promise<T>): Promise<T> {
+export async function withTenant<T>(
+  prisma: AppPrismaClient,
+  scope: DbScope,
+  fn: (tx: AppTx) => Promise<T>,
+  options?: { timeoutMs?: number },
+): Promise<T> {
   assertScope(scope);
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT set_config('app.current_tenant_id', ${scope.tenantId}, true), set_config('app.current_user_id', ${scope.userId}, true)`;
     return fn(tx);
-  });
+  }, { timeout: options?.timeoutMs ?? 10_000, maxWait: 5_000 });
 }
 
 /**

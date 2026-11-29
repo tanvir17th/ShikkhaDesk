@@ -1,0 +1,132 @@
+"""Single source for UI strings. Each leaf is (English, Bangla). Run: python3 scripts/messages.py"""
+import json, pathlib
+
+M = {
+ "common": {
+  "save": ("Save", "সংরক্ষণ"), "saving": ("Saving…", "সংরক্ষণ হচ্ছে…"), "cancel": ("Cancel", "বাতিল"), "create": ("Create", "তৈরি করুন"),
+  "edit": ("Edit", "সম্পাদনা"), "add": ("Add", "যোগ করুন"), "search": ("Search", "খুঁজুন"), "loading": ("Loading…", "লোড হচ্ছে…"),
+  "retry": ("Try again", "আবার চেষ্টা করুন"), "back": ("Back", "পেছনে"), "next": ("Continue", "পরবর্তী"), "close": ("Close", "বন্ধ"),
+  "actions": ("Actions", "কার্যক্রম"), "status": ("Status", "অবস্থা"), "active": ("Active", "সক্রিয়"), "inactive": ("Inactive", "নিষ্ক্রিয়"),
+  "all": ("All", "সব"), "optional": ("optional", "ঐচ্ছিক"), "name": ("Name", "নাম"), "nameBn": ("Name (Bangla)", "নাম (বাংলা)"),
+  "code": ("Code", "কোড"), "phone": ("Mobile", "মোবাইল"), "email": ("Email", "ইমেইল"), "address": ("Address", "ঠিকানা"),
+  "startDate": ("Start date", "শুরুর তারিখ"), "endDate": ("End date", "শেষ তারিখ"), "of": ("of", "এর মধ্যে"),
+  "noResults": ("Nothing here yet", "এখনো কিছু নেই"), "errorTitle": ("Couldn’t load this", "লোড করা যায়নি"),
+  "reference": ("Reference", "রেফারেন্স"), "signOut": ("Sign out", "সাইন আউট"), "saved": ("Saved", "সংরক্ষিত হয়েছে"),
+  "view": ("View", "দেখুন"), "yes": ("Yes", "হ্যাঁ"), "no": ("No", "না"), "previous": ("Previous page", "আগের পৃষ্ঠা"), "nextPage": ("Next page", "পরের পৃষ্ঠা"),
+  "showing": ("{from}–{to} of {total}", "{total} এর মধ্যে {from}–{to}"), "required": ("Required", "আবশ্যক"),
+ },
+ "auth": {
+  "title": ("Sign in to ShikkhaDesk", "শিক্ষাডেস্কে সাইন ইন করুন"),
+  "subtitle": ("Use the email or mobile number your institution registered.", "আপনার প্রতিষ্ঠানে নিবন্ধিত ইমেইল বা মোবাইল নম্বর ব্যবহার করুন।"),
+  "identifier": ("Email or mobile number", "ইমেইল বা মোবাইল নম্বর"), "password": ("Password", "পাসওয়ার্ড"),
+  "signIn": ("Sign in", "সাইন ইন"), "signingIn": ("Signing in…", "সাইন ইন হচ্ছে…"),
+  "selectTenant": ("Choose an institution", "একটি প্রতিষ্ঠান বেছে নিন"),
+  "selectTenantHint": ("You have access to more than one. You can switch any time from the top bar.", "আপনার একাধিক প্রতিষ্ঠানে প্রবেশাধিকার আছে। উপরের বার থেকে যেকোনো সময় পরিবর্তন করতে পারবেন।"),
+  "noTenants": ("Your account isn’t linked to any active institution yet.", "আপনার অ্যাকাউন্ট এখনো কোনো সক্রিয় প্রতিষ্ঠানের সাথে যুক্ত নয়।"),
+  "platformOnly": ("Platform console screens arrive in a later release.", "প্ল্যাটফর্ম কনসোল পরবর্তী রিলিজে আসছে।"),
+ },
+ "nav": {
+  "years": ("Academic years", "শিক্ষাবর্ষ"), "classesSections": ("Classes & sections", "শ্রেণি ও শাখা"), "subjects": ("Subjects", "বিষয়"),
+  "grading": ("Grading scales", "গ্রেডিং স্কেল"), "institution": ("Institution", "প্রতিষ্ঠান"), "staffDirectory": ("Staff", "শিক্ষক ও কর্মী"),
+  "studentDirectory": ("Students", "শিক্ষার্থী"), "import": ("Bulk import", "একসাথে আমদানি"),
+ },
+ "institution": {
+  "title": ("Institution settings", "প্রতিষ্ঠানের সেটিংস"), "profile": ("Profile", "প্রোফাইল"), "type": ("Type", "ধরন"),
+  "eiin": ("EIIN", "ইআইআইএন"), "website": ("Website", "ওয়েবসাইট"), "district": ("District", "জেলা"), "timezone": ("Timezone", "সময় অঞ্চল"),
+  "logo": ("Logo", "লোগো"), "uploadLogo": ("Upload logo", "লোগো আপলোড"), "uploading": ("Uploading…", "আপলোড হচ্ছে…"),
+  "logoHint": ("PNG, JPG or WebP, up to 1 MB. Shown on the sidebar, receipts and result sheets.", "PNG, JPG বা WebP, সর্বোচ্চ ১ MB। সাইডবার, রসিদ ও ফলাফল পত্রে দেখানো হবে।"),
+  "campuses": ("Campuses", "ক্যাম্পাস"), "addCampus": ("Add campus", "ক্যাম্পাস যোগ করুন"),
+  "departments": ("Departments", "বিভাগ"), "addDepartment": ("Add department", "বিভাগ যোগ করুন"), "staffCount": ("Staff", "কর্মী"),
+  "types": {"SCHOOL": ("School", "স্কুল"), "COLLEGE": ("College", "কলেজ"), "SCHOOL_AND_COLLEGE": ("School & College", "স্কুল ও কলেজ"), "MADRASA": ("Madrasa", "মাদ্রাসা"), "OTHER": ("Other", "অন্যান্য")},
+ },
+ "academics": {
+  "yearsTitle": ("Academic years & terms", "শিক্ষাবর্ষ ও টার্ম"), "addYear": ("New academic year", "নতুন শিক্ষাবর্ষ"),
+  "current": ("Current", "চলতি"), "makeCurrent": ("Make current", "চলতি করুন"), "terms": ("Terms", "টার্ম"), "addTerm": ("Add term", "টার্ম যোগ করুন"),
+  "sequence": ("Order", "ক্রম"), "enrollments": ("Enrollments", "ভর্তি"), "noTerms": ("No terms yet", "এখনো কোনো টার্ম নেই"),
+  "overlapHint": ("Years and terms can’t overlap — the database enforces it.", "শিক্ষাবর্ষ ও টার্মের তারিখ একে অপরের সাথে মিলতে পারে না।"),
+  "classesTitle": ("Classes & sections", "শ্রেণি ও শাখা"), "addClass": ("New class", "নতুন শ্রেণি"), "level": ("Level", "স্তর"), "stream": ("Group", "বিভাগ"),
+  "sections": ("Sections", "শাখা"), "addSection": ("Add section", "শাখা যোগ করুন"), "capacity": ("Capacity", "আসন"), "campus": ("Campus", "ক্যাম্পাস"),
+  "subjects": ("Subjects", "বিষয়"), "editSubjects": ("Edit subjects", "বিষয় সম্পাদনা"), "optionalSubject": ("Optional", "ঐচ্ছিক"), "sortOrder": ("Sort order", "ক্রম"),
+  "subjectsTitle": ("Subjects", "বিষয়সমূহ"), "addSubject": ("New subject", "নতুন বিষয়"), "subjectType": ("Type", "ধরন"), "usedIn": ("Used in classes", "শ্রেণিতে ব্যবহৃত"),
+  "gradingTitle": ("Grading scales", "গ্রেডিং স্কেল"), "version": ("Version {n}", "সংস্করণ {n}"), "newVersion": ("New version", "নতুন সংস্করণ"),
+  "publish": ("Publish", "প্রকাশ করুন"), "effectiveFrom": ("Effective from", "কার্যকর"), "letter": ("Grade", "গ্রেড"), "range": ("Marks %", "নম্বর %"),
+  "gradePoint": ("Grade point", "গ্রেড পয়েন্ট"), "pass": ("Pass", "পাস"), "addBand": ("Add band", "ব্যান্ড যোগ"), "deleteDraft": ("Delete draft", "খসড়া মুছুন"),
+  "frozenHint": ("Published versions are frozen; results keep the version they were calculated with.", "প্রকাশিত সংস্করণ পরিবর্তন করা যায় না; ফলাফল সেই সংস্করণেই থাকে।"),
+  "publishTitle": ("Publish grading version {n}", "গ্রেডিং সংস্করণ {n} প্রকাশ"),
+  "publishImpact1": ("Version {n} becomes the active scale from {date}", "সংস্করণ {n} {date} থেকে কার্যকর হবে"),
+  "publishImpact2": ("The current published version is retired, not changed", "বর্তমান প্রকাশিত সংস্করণ অবসরে যাবে, পরিবর্তিত হবে না"),
+  "publishImpact3": ("Bands can never be edited after publishing", "প্রকাশের পর ব্যান্ড আর সম্পাদনা করা যাবে না"),
+  "minHint": ("Each band runs from its minimum up to the next band’s minimum.", "প্রতিটি ব্যান্ড তার সর্বনিম্ন থেকে পরের ব্যান্ডের সর্বনিম্ন পর্যন্ত।"),
+  "versionStatus": {"DRAFT": ("Draft", "খসড়া"), "PUBLISHED": ("Published", "প্রকাশিত"), "RETIRED": ("Retired", "অবসরপ্রাপ্ত")},
+  "levels": {"PRE_PRIMARY": ("Pre-primary", "প্রাক-প্রাথমিক"), "PRIMARY": ("Primary", "প্রাথমিক"), "JUNIOR_SECONDARY": ("Junior secondary", "নিম্ন মাধ্যমিক"), "SECONDARY": ("Secondary", "মাধ্যমিক"), "HIGHER_SECONDARY": ("Higher secondary", "উচ্চ মাধ্যমিক"), "TERTIARY": ("Tertiary", "স্নাতক"), "OTHER": ("Other", "অন্যান্য")},
+  "streams": {"GENERAL": ("General", "সাধারণ"), "SCIENCE": ("Science", "বিজ্ঞান"), "BUSINESS_STUDIES": ("Business Studies", "ব্যবসায় শিক্ষা"), "HUMANITIES": ("Humanities", "মানবিক"), "VOCATIONAL": ("Vocational", "কারিগরি")},
+  "subjectTypes": {"COMPULSORY": ("Compulsory", "আবশ্যিক"), "ELECTIVE": ("Elective", "নৈর্বাচনিক"), "OPTIONAL": ("Optional", "ঐচ্ছিক"), "RELIGIOUS": ("Religious", "ধর্মীয়")},
+ },
+ "staff": {
+  "title": ("Staff & teachers", "শিক্ষক ও কর্মী"), "add": ("Add staff", "কর্মী যোগ করুন"), "employeeNo": ("Employee ID", "কর্মী আইডি"),
+  "employeeNoHint": ("Leave blank to auto-generate (EMP-00001).", "খালি রাখলে স্বয়ংক্রিয়ভাবে তৈরি হবে (EMP-00001)।"),
+  "designation": ("Designation", "পদবি"), "department": ("Department", "বিভাগ"), "campus": ("Campus", "ক্যাম্পাস"), "joinDate": ("Joined", "যোগদান"),
+  "isTeacher": ("This person teaches", "ইনি শিক্ষকতা করেন"), "teacher": ("Teacher", "শিক্ষক"), "qualification": ("Qualification", "যোগ্যতা"),
+  "specialization": ("Specialization", "বিশেষত্ব"), "teachersOnly": ("Teachers only", "শুধু শিক্ষক"), "searchPlaceholder": ("Search name, ID or mobile…", "নাম, আইডি বা মোবাইল দিয়ে খুঁজুন…"),
+  "assignments": ("Teaching assignments", "শিক্ষাদান দায়িত্ব"), "addAssignment": ("Assign", "দায়িত্ব দিন"), "role": ("Role", "ভূমিকা"),
+  "subject": ("Subject", "বিষয়"), "section": ("Class & section", "শ্রেণি ও শাখা"), "year": ("Academic year", "শিক্ষাবর্ষ"),
+  "period": ("Effective", "কার্যকাল"), "ongoing": ("ongoing", "চলমান"), "end": ("End", "শেষ করুন"), "endAssignment": ("End assignment", "দায়িত্ব শেষ করুন"),
+  "noAssignments": ("No assignments yet", "এখনো কোনো দায়িত্ব নেই"), "notTeacher": ("Not set up as a teacher.", "শিক্ষক হিসেবে নিবন্ধিত নন।"),
+  "activeAssignments": ("Active assignments", "চলমান দায়িত্ব"), "employmentType": ("Employment type", "নিয়োগের ধরন"), "details": ("Details", "বিস্তারিত"),
+  "roles": {"SUBJECT_TEACHER": ("Subject teacher", "বিষয় শিক্ষক"), "CLASS_TEACHER": ("Class teacher", "শ্রেণি শিক্ষক")},
+  "statuses": {"ACTIVE": ("Active", "কর্মরত"), "ON_LEAVE": ("On leave", "ছুটিতে"), "RESIGNED": ("Resigned", "পদত্যাগকৃত"), "TERMINATED": ("Terminated", "অব্যাহতিপ্রাপ্ত"), "RETIRED": ("Retired", "অবসরপ্রাপ্ত")},
+  "types": {"PERMANENT": ("Permanent", "স্থায়ী"), "CONTRACT": ("Contract", "চুক্তিভিত্তিক"), "PART_TIME": ("Part-time", "খণ্ডকালীন"), "GUEST": ("Guest", "অতিথি")},
+ },
+ "students": {
+  "title": ("Students", "শিক্ষার্থী"), "add": ("New student", "নতুন শিক্ষার্থী"), "import": ("Import CSV", "CSV আমদানি"),
+  "searchPlaceholder": ("Search name, student ID or guardian mobile…", "নাম, শিক্ষার্থী আইডি বা অভিভাবকের মোবাইল…"),
+  "studentNo": ("Student ID", "শিক্ষার্থী আইডি"), "studentNoHint": ("Leave blank to auto-generate.", "খালি রাখলে স্বয়ংক্রিয়ভাবে তৈরি হবে।"),
+  "fullName": ("Full name", "পূর্ণ নাম"), "fullNameBn": ("Full name (Bangla)", "পূর্ণ নাম (বাংলা)"), "dob": ("Date of birth", "জন্ম তারিখ"),
+  "gender": ("Gender", "লিঙ্গ"), "bloodGroup": ("Blood group", "রক্তের গ্রুপ"), "religion": ("Religion", "ধর্ম"),
+  "birthRegNo": ("Birth registration no.", "জন্ম নিবন্ধন নম্বর"), "admissionDate": ("Admission date", "ভর্তির তারিখ"),
+  "class": ("Class", "শ্রেণি"), "section": ("Section", "শাখা"), "roll": ("Roll", "রোল"), "year": ("Academic year", "শিক্ষাবর্ষ"),
+  "guardian": ("Guardian", "অভিভাবক"), "primaryGuardian": ("Primary guardian", "প্রধান অভিভাবক"), "placement": ("Class placement", "শ্রেণি নির্ধারণ"),
+  "presentAddress": ("Present address", "বর্তমান ঠিকানা"), "allClasses": ("All classes", "সব শ্রেণি"), "allSections": ("All sections", "সব শাখা"),
+  "allStatuses": ("Active & recent", "সক্রিয় ও সাম্প্রতিক"), "overview": ("Overview", "সারসংক্ষেপ"), "guardians": ("Guardians", "অভিভাবক"),
+  "enrollmentHistory": ("Enrollment history", "ভর্তির ইতিহাস"), "statusHistory": ("Status history", "অবস্থার ইতিহাস"),
+  "emergency": ("Emergency contacts", "জরুরি যোগাযোগ"), "changeStatus": ("Change status", "অবস্থা পরিবর্তন"), "reason": ("Reason", "কারণ"),
+  "effectiveDate": ("Effective date", "কার্যকর তারিখ"), "addGuardian": ("Link guardian", "অভিভাবক যুক্ত করুন"), "relationship": ("Relationship", "সম্পর্ক"),
+  "siblings": ("Siblings", "ভাই-বোন"), "makePrimary": ("Make primary", "প্রধান করুন"), "remove": ("Remove", "সরান"), "sensitive": ("Restricted", "সংরক্ষিত"),
+  "lookupFound": ("{name} is already registered with this number — guardian of {count, plural, one {# student} other {# students}}.", "{name} এই নম্বরে আগে থেকেই নিবন্ধিত — {count} জন শিক্ষার্থীর অভিভাবক।"),
+  "linkExisting": ("Link existing guardian", "বিদ্যমান অভিভাবক যুক্ত করুন"), "differentPerson": ("Enter a different number", "ভিন্ন নম্বর দিন"),
+  "linkedTo": ("Will be linked to {name}", "{name}-এর সাথে যুক্ত হবে"), "created": ("Student {no} created", "শিক্ষার্থী {no} তৈরি হয়েছে"),
+  "stepStudent": ("Student", "শিক্ষার্থী"), "stepGuardian": ("Guardian", "অভিভাবক"), "stepPlacement": ("Placement", "শ্রেণি"), "stepReview": ("Review", "পর্যালোচনা"),
+  "submit": ("Create student", "শিক্ষার্থী তৈরি করুন"), "occupation": ("Occupation", "পেশা"),
+  "removeGuardianNote": ("The guardian record stays (other children may use it); only this link is removed.", "অভিভাবকের তথ্য থেকে যাবে (অন্য সন্তানের জন্য ব্যবহৃত হতে পারে); শুধু এই সংযোগটি সরানো হবে।"),
+  "reasonHint": ("At least 5 characters · kept in the history and the audit log.", "কমপক্ষে ৫ অক্ষর · ইতিহাস ও অডিট লগে সংরক্ষিত হবে।"), "noEnrollment": ("Not enrolled", "ভর্তি নেই"), "transitionHint": ("Allowed next states only. Leaving Active closes the current enrollment.", "শুধু অনুমোদিত অবস্থাগুলো দেখানো হচ্ছে। সক্রিয় থেকে সরলে চলতি ভর্তি বন্ধ হবে।"),
+  "statuses": {"APPLICANT": ("Applicant", "আবেদনকারী"), "ACTIVE": ("Active", "সক্রিয়"), "TRANSFERRED": ("Transferred", "স্থানান্তরিত"), "GRADUATED": ("Graduated", "উত্তীর্ণ"), "WITHDRAWN": ("Withdrawn", "প্রত্যাহৃত"), "ARCHIVED": ("Archived", "সংরক্ষণাগারে")},
+  "enrollmentStatuses": {"ACTIVE": ("Current", "চলতি"), "PROMOTED": ("Promoted", "উত্তীর্ণ"), "REPEATED": ("Repeated", "পুনরাবৃত্ত"), "COMPLETED": ("Completed", "সম্পন্ন"), "TRANSFERRED_OUT": ("Transferred out", "স্থানান্তরিত"), "WITHDRAWN": ("Withdrawn", "প্রত্যাহৃত")},
+  "genders": {"FEMALE": ("Female", "মহিলা"), "MALE": ("Male", "পুরুষ"), "OTHER": ("Other", "অন্যান্য")},
+  "religions": {"ISLAM": ("Islam", "ইসলাম"), "HINDUISM": ("Hinduism", "হিন্দু"), "BUDDHISM": ("Buddhism", "বৌদ্ধ"), "CHRISTIANITY": ("Christianity", "খ্রিস্টান"), "OTHER": ("Other", "অন্যান্য")},
+  "relationships": {"FATHER": ("Father", "বাবা"), "MOTHER": ("Mother", "মা"), "LEGAL_GUARDIAN": ("Legal guardian", "আইনগত অভিভাবক"), "GRANDPARENT": ("Grandparent", "দাদা/নানা"), "SIBLING": ("Sibling", "ভাই/বোন"), "UNCLE": ("Uncle", "চাচা/মামা"), "AUNT": ("Aunt", "চাচি/খালা"), "OTHER": ("Other", "অন্যান্য")},
+ },
+ "import": {
+  "title": ("Import students from CSV", "CSV থেকে শিক্ষার্থী আমদানি"),
+  "intro": ("Upload a CSV saved as UTF-8. Nothing is saved until every row is valid — then all rows are imported together.", "UTF-8 হিসেবে সংরক্ষিত CSV আপলোড করুন। সব সারি সঠিক না হওয়া পর্যন্ত কিছুই সংরক্ষিত হবে না — এরপর সব সারি একসাথে আমদানি হবে।"),
+  "template": ("Download template", "টেমপ্লেট ডাউনলোড"), "chooseFile": ("Choose CSV file", "CSV ফাইল বেছে নিন"), "preview": ("Check file", "ফাইল যাচাই"),
+  "checking": ("Checking…", "যাচাই হচ্ছে…"), "rows": ("Rows", "সারি"), "valid": ("Valid", "সঠিক"), "invalid": ("Need fixing", "সংশোধন প্রয়োজন"),
+  "issues": ("Issues to fix", "সংশোধনযোগ্য সমস্যা"), "row": ("Row", "সারি"), "column": ("Column", "কলাম"), "problem": ("Problem", "সমস্যা"),
+  "commit": ("Import {count} students", "{count} জন শিক্ষার্থী আমদানি করুন"), "importing": ("Importing…", "আমদানি হচ্ছে…"),
+  "done": ("Imported {count} students · {created} new guardians · {linked} linked to existing", "{count} জন শিক্ষার্থী আমদানি হয়েছে · নতুন অভিভাবক {created} · বিদ্যমান {linked}"),
+  "fixHint": ("Fix these rows in your spreadsheet and check the file again.", "স্প্রেডশিটে এই সারিগুলো ঠিক করে আবার যাচাই করুন।"),
+  "guardiansExisting": ("{count} existing guardians will be linked (siblings)", "{count} জন বিদ্যমান অভিভাবক যুক্ত হবেন (ভাই-বোন)"),
+  "guardiansNew": ("{count} new guardians", "{count} জন নতুন অভিভাবক"), "sample": ("Preview (first rows)", "প্রিভিউ (প্রথম সারিগুলো)"),
+ },
+}
+
+def split(node, idx):
+    return {k: (split(v, idx) if isinstance(v, dict) else v[idx]) for k, v in node.items()}
+
+root = pathlib.Path(__file__).resolve().parent.parent / "messages"
+for lang, idx in (("en", 0), ("bn", 1)):
+    path = root / f"{lang}.json"
+    data = json.loads(path.read_text())
+    for ns, tree in split(M, idx).items():
+        data.setdefault(ns, {}).update(tree)
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+print("messages written")

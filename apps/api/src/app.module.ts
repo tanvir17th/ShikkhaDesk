@@ -10,6 +10,11 @@ import { AuthGuard } from "./identity/auth.guard.js";
 import { IdentityModule } from "./identity/identity.module.js";
 import { PlatformModule } from "./platform/platform.module.js";
 import { TenancyModule } from "./tenancy/tenancy.module.js";
+import { AcademicModule } from "./academic/academic.module.js";
+import { FileStorageModule } from "./files/files.module.js";
+import { InstitutionModule } from "./institution/institution.module.js";
+import { StaffModule } from "./staff/staff.module.js";
+import { StudentModule } from "./students/students.module.js";
 
 /**
  * Modular monolith (SRS 11.1). Future domain modules (Student, Attendance, Finance…)
@@ -27,6 +32,11 @@ import { TenancyModule } from "./tenancy/tenancy.module.js";
     IdentityModule,
     TenancyModule,
     PlatformModule,
+    FileStorageModule,
+    InstitutionModule,
+    AcademicModule,
+    StaffModule,
+    StudentModule,
   ],
   controllers: [HealthController],
   providers: [

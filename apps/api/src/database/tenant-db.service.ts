@@ -14,8 +14,12 @@ import { withTenant } from "./tenant-scope.js";
 export class TenantDb {
   constructor(@Inject(APP_DB) private readonly prisma: AppPrismaClient) {}
 
-  run<T>(fn: (tx: AppTx) => Promise<T>, principal: Principal | undefined = requestContext.get()?.principal): Promise<T> {
+  run<T>(
+    fn: (tx: AppTx) => Promise<T>,
+    principal: Principal | undefined = requestContext.get()?.principal,
+    options?: { timeoutMs?: number },
+  ): Promise<T> {
     if (!principal?.tenant) throw new AppException("TENANT_REQUIRED", "Select an institution first.");
-    return withTenant(this.prisma, { tenantId: principal.tenant.tenantId, userId: principal.userId }, fn);
+    return withTenant(this.prisma, { tenantId: principal.tenant.tenantId, userId: principal.userId }, fn, options);
   }
 }

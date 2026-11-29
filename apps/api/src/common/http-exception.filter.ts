@@ -3,6 +3,7 @@ import type { Response } from "express";
 import type { ApiErrorBody, ErrorCode } from "@shikkhadesk/shared";
 import { Prisma } from "../generated/prisma/client.js";
 import { AppException } from "./app-exception.js";
+import { mapDatabaseError } from "./db-errors.js";
 import { requestContext } from "./request-context.js";
 
 const BY_STATUS: Partial<Record<number, ErrorCode>> = {
@@ -51,10 +52,24 @@ export class AllExceptionsFilter implements ExceptionFilter {
         message = raw;
       }
     } else if (exception instanceof Prisma.PrismaClientKnownRequestError) {
-      if (exception.code === "P2002") {
+      const mapped = mapDatabaseError(exception);
+      if (mapped) {
+        code = mapped.code;
+        message = mapped.message;
+        status = code === "CONFLICT" ? HttpStatus.CONFLICT : code === "VALIDATION_FAILED" ? HttpStatus.BAD_REQUEST : HttpStatus.FORBIDDEN;
+        this.logger.warn({ correlationId, prismaCode: exception.code, db: (exception.meta as { driverAdapterError?: unknown })?.driverAdapterError });
+      } else if (exception.code === "P2002" && String((exception.meta as { target?: unknown })?.target ?? "").includes("enrollments_roll_unique")) {
+        status = HttpStatus.CONFLICT;
+        code = "CONFLICT";
+        message = "This roll number is already taken in the section.";
+      } else if (exception.code === "P2002") {
         status = HttpStatus.CONFLICT;
         code = "CONFLICT";
         message = "A record with these details already exists.";
+      } else if (exception.code === "P2003") {
+        status = HttpStatus.BAD_REQUEST;
+        code = "VALIDATION_FAILED";
+        message = "A referenced record doesn’t exist in this institution.";
       } else if (exception.code === "P2025") {
         status = HttpStatus.NOT_FOUND;
         code = "NOT_FOUND";

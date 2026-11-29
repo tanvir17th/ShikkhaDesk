@@ -111,17 +111,40 @@ model Tenant {
   updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
   archivedAt    DateTime?    @map("archived_at") @db.Timestamptz(3)
 
-  subscriptions  Subscription[]
-  memberships    Membership[]
-  roles          Role[]
-  institutions   Institution[]
-  auditLogs      AuditLog[]
-  refreshTokens  RefreshToken[]
-  saasInvoices   SaasInvoice[]
-  entitlements   SubscriptionEntitlement[]
-  campuses       Campus[]
-  membershipRole MembershipRole[]
-  rolePermission RolePermission[]
+  subscriptions        Subscription[]
+  memberships          Membership[]
+  roles                Role[]
+  institutions         Institution[]
+  auditLogs            AuditLog[]
+  refreshTokens        RefreshToken[]
+  saasInvoices         SaasInvoice[]
+  entitlements         SubscriptionEntitlement[]
+  campuses             Campus[]
+  membershipRole       MembershipRole[]
+  rolePermission       RolePermission[]
+  // Phase 3
+  departments          Department[]
+  academicYears        AcademicYear[]
+  terms                Term[]
+  classes              SchoolClass[]
+  sections             Section[]
+  subjects             Subject[]
+  classSubjects        ClassSubject[]
+  gradingScales        GradingScale[]
+  gradingVersions      GradingScaleVersion[]
+  gradeBands           GradeBand[]
+  employees            Employee[]
+  teachers             TeacherProfile[]
+  teacherAssignments   TeacherAssignment[]
+  students             Student[]
+  studentStatusHistory StudentStatusHistory[]
+  emergencyContacts    EmergencyContact[]
+  guardians            Guardian[]
+  studentGuardians     StudentGuardian[]
+  enrollments          Enrollment[]
+  files                FileAsset[]
+  importJobs           ImportJob[]
+  counters             TenantCounter[]
 
   @@map("tenants")
 }
@@ -265,19 +288,35 @@ model PlatformRoleAssignment {
 
 /// Educational organisation inside a tenant (Tenant → Institution → Campus).
 model Institution {
-  id        String          @id @default(uuid(7)) @db.Uuid
-  tenantId  String          @map("tenant_id") @db.Uuid
-  code      String          @db.VarChar(32)
-  name      String          @db.VarChar(160)
-  nameBn    String?         @map("name_bn") @db.VarChar(160)
-  type      InstitutionType @default(SCHOOL)
-  isActive  Boolean         @default(true) @map("is_active")
-  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id          String          @id @default(uuid(7)) @db.Uuid
+  tenantId    String          @map("tenant_id") @db.Uuid
+  code        String          @db.VarChar(32)
+  name        String          @db.VarChar(160)
+  nameBn      String?         @map("name_bn") @db.VarChar(160)
+  type        InstitutionType @default(SCHOOL)
+  /// Bangladesh Educational Institution Identification Number.
+  eiin        String?         @db.VarChar(12)
+  phone       String?         @db.VarChar(20)
+  email       String?         @db.VarChar(254)
+  website     String?         @db.VarChar(255)
+  addressLine String?         @map("address_line") @db.VarChar(300)
+  district    String?         @db.VarChar(60)
+  timezone    String          @default("Asia/Dhaka") @db.VarChar(64)
+  logoFileId  String?         @map("logo_file_id") @db.Uuid
+  isActive    Boolean         @default(true) @map("is_active")
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  logo            FileAsset?       @relation("InstitutionLogo", fields: [tenantId, logoFileId], references: [tenantId, id], onDelete: Restrict)
   campuses        Campus[]
   membershipRoles MembershipRole[]
+  departments     Department[]
+  academicYears   AcademicYear[]
+  classes         SchoolClass[]
+  subjects        Subject[]
+  gradingScales   GradingScale[]
+  students        Student[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -298,6 +337,8 @@ model Campus {
   tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   institution     Institution      @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
   membershipRoles MembershipRole[]
+  sections        Section[]
+  employees       Employee[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -330,9 +371,9 @@ model Membership {
 
 /// Global permission catalog — mirrors PERMISSIONS in @shikkhadesk/shared.
 model Permission {
-  key         String  @id @db.VarChar(80)
-  description String  @db.VarChar(255)
-  module      String  @db.VarChar(40)
+  key         String @id @db.VarChar(80)
+  description String @db.VarChar(255)
+  module      String @db.VarChar(40)
 
   rolePermissions RolePermission[]
 
@@ -342,14 +383,14 @@ model Permission {
 /// Per-tenant roles. System roles are copied from templates on tenant creation, so a
 /// tenant can never reference another tenant's role (and can later add custom roles).
 model Role {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  tenantId    String   @map("tenant_id") @db.Uuid
-  key         String   @db.VarChar(60)
-  name        String   @db.VarChar(120)
-  nameBn      String?  @map("name_bn") @db.VarChar(120)
-  isSystem    Boolean  @default(false) @map("is_system")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  key       String   @db.VarChar(60)
+  name      String   @db.VarChar(120)
+  nameBn    String?  @map("name_bn") @db.VarChar(120)
+  isSystem  Boolean  @default(false) @map("is_system")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   permissions RolePermission[]
@@ -459,4 +500,630 @@ model AuditLog {
   @@index([tenantId, occurredAt(sort: Desc)])
   @@index([actorUserId, occurredAt(sort: Desc)])
   @@map("audit_logs")
+}
+
+// ════════════════════════════════════════════════════════════════════════════════
+// Phase 3 — institution configuration, academic structure, staff, students
+// Every table: tenant_id + UNIQUE (tenant_id, id) + composite FKs + forced RLS (0004).
+// ════════════════════════════════════════════════════════════════════════════════
+
+enum FilePurpose {
+  INSTITUTION_LOGO
+  STUDENT_PHOTO
+  STUDENT_DOCUMENT
+  STAFF_DOCUMENT
+}
+
+enum FileStatus {
+  PENDING_UPLOAD
+  AVAILABLE
+  REJECTED
+}
+
+enum ScanStatus {
+  NOT_SCANNED
+  CLEAN
+  INFECTED
+}
+
+enum ClassLevel {
+  PRE_PRIMARY
+  PRIMARY
+  JUNIOR_SECONDARY
+  SECONDARY
+  HIGHER_SECONDARY
+  TERTIARY
+  OTHER
+}
+
+enum Stream {
+  GENERAL
+  SCIENCE
+  BUSINESS_STUDIES
+  HUMANITIES
+  VOCATIONAL
+}
+
+enum SubjectType {
+  COMPULSORY
+  ELECTIVE
+  OPTIONAL
+  RELIGIOUS
+}
+
+enum GradingVersionStatus {
+  DRAFT
+  PUBLISHED
+  RETIRED
+}
+
+enum EmploymentStatus {
+  ACTIVE
+  ON_LEAVE
+  RESIGNED
+  TERMINATED
+  RETIRED
+}
+
+enum EmploymentType {
+  PERMANENT
+  CONTRACT
+  PART_TIME
+  GUEST
+}
+
+enum AssignmentRole {
+  SUBJECT_TEACHER
+  CLASS_TEACHER
+}
+
+enum StudentStatus {
+  APPLICANT
+  ACTIVE
+  TRANSFERRED
+  GRADUATED
+  WITHDRAWN
+  ARCHIVED
+}
+
+enum Gender {
+  FEMALE
+  MALE
+  OTHER
+}
+
+enum Religion {
+  ISLAM
+  HINDUISM
+  BUDDHISM
+  CHRISTIANITY
+  OTHER
+}
+
+enum GuardianRelationship {
+  FATHER
+  MOTHER
+  LEGAL_GUARDIAN
+  GRANDPARENT
+  SIBLING
+  UNCLE
+  AUNT
+  OTHER
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  PROMOTED
+  REPEATED
+  COMPLETED
+  TRANSFERRED_OUT
+  WITHDRAWN
+}
+
+enum ImportStatus {
+  PREVIEWED
+  COMMITTED
+}
+
+/// Private object-storage metadata (SRS 7.2: files outside web roots, referenced via authorised records).
+model FileAsset {
+  id           String      @id @default(uuid(7)) @db.Uuid
+  tenantId     String      @map("tenant_id") @db.Uuid
+  purpose      FilePurpose
+  storageKey   String      @unique @map("storage_key") @db.VarChar(300)
+  fileName     String      @map("file_name") @db.VarChar(200)
+  contentType  String      @map("content_type") @db.VarChar(100)
+  sizeBytes    Int         @map("size_bytes")
+  status       FileStatus  @default(PENDING_UPLOAD)
+  scanStatus   ScanStatus  @default(NOT_SCANNED) @map("scan_status")
+  uploadedById String      @map("uploaded_by_id") @db.Uuid
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  completedAt  DateTime?   @map("completed_at") @db.Timestamptz(3)
+
+  tenant           Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  institutionLogos Institution[] @relation("InstitutionLogo")
+  studentPhotos    Student[]     @relation("StudentPhoto")
+
+  @@unique([tenantId, id])
+  @@map("file_assets")
+}
+
+/// Per-tenant sequences for human identifiers (STU-2026-00001, EMP-00001).
+model TenantCounter {
+  tenantId String @map("tenant_id") @db.Uuid
+  key      String @db.VarChar(40)
+  value    Int    @default(0)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@id([tenantId, key])
+  @@map("tenant_counters")
+}
+
+/// FR-019
+model Department {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  institutionId String   @map("institution_id") @db.Uuid
+  code          String   @db.VarChar(32)
+  name          String   @db.VarChar(120)
+  nameBn        String?  @map("name_bn") @db.VarChar(120)
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  institution Institution @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
+  employees   Employee[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, institutionId, code])
+  @@map("departments")
+}
+
+/// FR-020. Non-overlap per institution is an EXCLUDE constraint (migration 0004).
+model AcademicYear {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  institutionId String   @map("institution_id") @db.Uuid
+  name          String   @db.VarChar(40)
+  startDate     DateTime @map("start_date") @db.Date
+  endDate       DateTime @map("end_date") @db.Date
+  isCurrent     Boolean  @default(false) @map("is_current")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  institution Institution         @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
+  terms       Term[]
+  enrollments Enrollment[]
+  assignments TeacherAssignment[]
+  importJobs  ImportJob[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, institutionId, name])
+  @@map("academic_years")
+}
+
+model Term {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  academicYearId String   @map("academic_year_id") @db.Uuid
+  name           String   @db.VarChar(60)
+  nameBn         String?  @map("name_bn") @db.VarChar(60)
+  sequence       Int
+  startDate      DateTime @map("start_date") @db.Date
+  endDate        DateTime @map("end_date") @db.Date
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  academicYear AcademicYear @relation(fields: [tenantId, academicYearId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, academicYearId, sequence])
+  @@map("terms")
+}
+
+/// FR-021/024 — "Class 9", "HSC Science", … (named SchoolClass because `class` is reserved in TS).
+model SchoolClass {
+  id            String     @id @default(uuid(7)) @db.Uuid
+  tenantId      String     @map("tenant_id") @db.Uuid
+  institutionId String     @map("institution_id") @db.Uuid
+  code          String     @db.VarChar(32)
+  name          String     @db.VarChar(80)
+  nameBn        String?    @map("name_bn") @db.VarChar(80)
+  level         ClassLevel
+  stream        Stream     @default(GENERAL)
+  sortOrder     Int        @default(0) @map("sort_order")
+  isActive      Boolean    @default(true) @map("is_active")
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant      Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  institution Institution    @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
+  sections    Section[]
+  subjects    ClassSubject[]
+  enrollments Enrollment[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, institutionId, code])
+  @@map("classes")
+}
+
+model Section {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  classId   String   @map("class_id") @db.Uuid
+  campusId  String   @map("campus_id") @db.Uuid
+  name      String   @db.VarChar(20)
+  nameBn    String?  @map("name_bn") @db.VarChar(20)
+  capacity  Int?
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  class       SchoolClass         @relation(fields: [tenantId, classId], references: [tenantId, id], onDelete: Restrict)
+  campus      Campus              @relation(fields: [tenantId, campusId], references: [tenantId, id], onDelete: Restrict)
+  enrollments Enrollment[]
+  assignments TeacherAssignment[]
+
+  @@unique([tenantId, id])
+  /// Lets enrollments reference (tenant, class, section) so a section can't belong to another class.
+  @@unique([tenantId, classId, id])
+  @@unique([tenantId, classId, name])
+  @@map("sections")
+}
+
+model Subject {
+  id            String      @id @default(uuid(7)) @db.Uuid
+  tenantId      String      @map("tenant_id") @db.Uuid
+  institutionId String      @map("institution_id") @db.Uuid
+  code          String      @db.VarChar(32)
+  name          String      @db.VarChar(100)
+  nameBn        String?     @map("name_bn") @db.VarChar(100)
+  type          SubjectType @default(COMPULSORY)
+  isActive      Boolean     @default(true) @map("is_active")
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  institution Institution         @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
+  classes     ClassSubject[]
+  assignments TeacherAssignment[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, institutionId, code])
+  @@map("subjects")
+}
+
+model ClassSubject {
+  id         String  @id @default(uuid(7)) @db.Uuid
+  tenantId   String  @map("tenant_id") @db.Uuid
+  classId    String  @map("class_id") @db.Uuid
+  subjectId  String  @map("subject_id") @db.Uuid
+  isOptional Boolean @default(false) @map("is_optional")
+  sortOrder  Int     @default(0) @map("sort_order")
+
+  tenant  Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  class   SchoolClass @relation(fields: [tenantId, classId], references: [tenantId, id], onDelete: Cascade)
+  subject Subject     @relation(fields: [tenantId, subjectId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, classId, subjectId])
+  @@map("class_subjects")
+}
+
+/// FR-022 / BR-005. A scale has immutable PUBLISHED versions; results will pin the version used.
+model GradingScale {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  institutionId String   @map("institution_id") @db.Uuid
+  code          String   @db.VarChar(32)
+  name          String   @db.VarChar(80)
+  maxGradePoint Decimal  @map("max_grade_point") @db.Decimal(4, 2)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant      Tenant                @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  institution Institution           @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
+  versions    GradingScaleVersion[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, institutionId, code])
+  @@map("grading_scales")
+}
+
+model GradingScaleVersion {
+  id             String               @id @default(uuid(7)) @db.Uuid
+  tenantId       String               @map("tenant_id") @db.Uuid
+  gradingScaleId String               @map("grading_scale_id") @db.Uuid
+  version        Int
+  status         GradingVersionStatus @default(DRAFT)
+  effectiveFrom  DateTime             @map("effective_from") @db.Date
+  notes          String?              @db.VarChar(300)
+  publishedAt    DateTime?            @map("published_at") @db.Timestamptz(3)
+  publishedById  String?              @map("published_by_id") @db.Uuid
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  gradingScale GradingScale @relation(fields: [tenantId, gradingScaleId], references: [tenantId, id], onDelete: Restrict)
+  bands        GradeBand[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, gradingScaleId, version])
+  @@map("grading_scale_versions")
+}
+
+/// A band runs from minPercent up to the next band's minPercent (no gaps, no overlaps).
+model GradeBand {
+  id         String  @id @default(uuid(7)) @db.Uuid
+  tenantId   String  @map("tenant_id") @db.Uuid
+  versionId  String  @map("version_id") @db.Uuid
+  letter     String  @db.VarChar(4)
+  minPercent Decimal @map("min_percent") @db.Decimal(5, 2)
+  gradePoint Decimal @map("grade_point") @db.Decimal(4, 2)
+  isPass     Boolean @map("is_pass")
+  remark     String? @db.VarChar(40)
+
+  tenant  Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  version GradingScaleVersion @relation(fields: [tenantId, versionId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, versionId, letter])
+  @@unique([tenantId, versionId, minPercent])
+  @@map("grade_bands")
+}
+
+/// FR-038
+model Employee {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  tenantId       String           @map("tenant_id") @db.Uuid
+  employeeNo     String           @map("employee_no") @db.VarChar(20)
+  fullName       String           @map("full_name") @db.VarChar(120)
+  fullNameBn     String?          @map("full_name_bn") @db.VarChar(120)
+  designation    String           @db.VarChar(80)
+  departmentId   String?          @map("department_id") @db.Uuid
+  campusId       String           @map("campus_id") @db.Uuid
+  phone          String           @db.VarChar(20)
+  email          String?          @db.VarChar(254)
+  joinDate       DateTime         @map("join_date") @db.Date
+  employmentType EmploymentType   @default(PERMANENT) @map("employment_type")
+  status         EmploymentStatus @default(ACTIVE)
+  /// Optional link to a login identity (set when the person is invited as a member).
+  userId         String?          @map("user_id") @db.Uuid
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant     Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  department Department?     @relation(fields: [tenantId, departmentId], references: [tenantId, id], onDelete: Restrict)
+  campus     Campus          @relation(fields: [tenantId, campusId], references: [tenantId, id], onDelete: Restrict)
+  teacher    TeacherProfile?
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, employeeNo])
+  @@index([tenantId, fullName])
+  @@map("employees")
+}
+
+/// FR-039 — teaching capability of an employee.
+model TeacherProfile {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  employeeId     String   @map("employee_id") @db.Uuid
+  qualification  String?  @db.VarChar(200)
+  specialization String?  @db.VarChar(120)
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  employee    Employee            @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  assignments TeacherAssignment[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, employeeId])
+  @@map("teachers")
+}
+
+/// FR-040 — duplicate/overlapping allocations are EXCLUDE constraints (migration 0004).
+model TeacherAssignment {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  tenantId       String         @map("tenant_id") @db.Uuid
+  teacherId      String         @map("teacher_id") @db.Uuid
+  academicYearId String         @map("academic_year_id") @db.Uuid
+  sectionId      String         @map("section_id") @db.Uuid
+  subjectId      String?        @map("subject_id") @db.Uuid
+  role           AssignmentRole
+  effectiveFrom  DateTime       @map("effective_from") @db.Date
+  effectiveTo    DateTime?      @map("effective_to") @db.Date
+  createdById    String?        @map("created_by_id") @db.Uuid
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant       Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  teacher      TeacherProfile @relation(fields: [tenantId, teacherId], references: [tenantId, id], onDelete: Restrict)
+  academicYear AcademicYear   @relation(fields: [tenantId, academicYearId], references: [tenantId, id], onDelete: Restrict)
+  section      Section        @relation(fields: [tenantId, sectionId], references: [tenantId, id], onDelete: Restrict)
+  subject      Subject?       @relation(fields: [tenantId, subjectId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, teacherId])
+  @@index([tenantId, sectionId])
+  @@map("teacher_assignments")
+}
+
+/// FR-025/026
+model Student {
+  id               String        @id @default(uuid(7)) @db.Uuid
+  tenantId         String        @map("tenant_id") @db.Uuid
+  /// Owning institution — scopes applicants before they have an enrollment.
+  institutionId    String        @map("institution_id") @db.Uuid
+  studentNo        String        @map("student_no") @db.VarChar(24)
+  fullName         String        @map("full_name") @db.VarChar(120)
+  fullNameBn       String?       @map("full_name_bn") @db.VarChar(120)
+  dateOfBirth      DateTime      @map("date_of_birth") @db.Date
+  gender           Gender
+  bloodGroup       String?       @map("blood_group") @db.VarChar(3)
+  religion         Religion?
+  nationality      String        @default("Bangladeshi") @db.VarChar(40)
+  /// Sensitive (FR-026): returned only to holders of student.manage.
+  birthRegNo       String?       @map("birth_reg_no") @db.VarChar(17)
+  phone            String?       @db.VarChar(20)
+  email            String?       @db.VarChar(254)
+  presentAddress   String?       @map("present_address") @db.VarChar(300)
+  permanentAddress String?       @map("permanent_address") @db.VarChar(300)
+  photoFileId      String?       @map("photo_file_id") @db.Uuid
+  status           StudentStatus @default(APPLICANT)
+  admissionDate    DateTime      @map("admission_date") @db.Date
+  createdById      String?       @map("created_by_id") @db.Uuid
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant            Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  institution       Institution            @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
+  photo             FileAsset?             @relation("StudentPhoto", fields: [tenantId, photoFileId], references: [tenantId, id], onDelete: Restrict)
+  guardians         StudentGuardian[]
+  enrollments       Enrollment[]
+  statusHistory     StudentStatusHistory[]
+  emergencyContacts EmergencyContact[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, studentNo])
+  @@index([tenantId, status])
+  @@map("students")
+}
+
+/// Append-only lifecycle history (FR-028).
+model StudentStatusHistory {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  tenantId      String         @map("tenant_id") @db.Uuid
+  studentId     String         @map("student_id") @db.Uuid
+  fromStatus    StudentStatus? @map("from_status")
+  toStatus      StudentStatus  @map("to_status")
+  reason        String         @db.VarChar(500)
+  effectiveDate DateTime       @map("effective_date") @db.Date
+  changedById   String?        @map("changed_by_id") @db.Uuid
+  changedAt     DateTime       @default(now()) @map("changed_at") @db.Timestamptz(3)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  student Student @relation(fields: [tenantId, studentId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, studentId])
+  @@map("student_status_history")
+}
+
+model EmergencyContact {
+  id           String @id @default(uuid(7)) @db.Uuid
+  tenantId     String @map("tenant_id") @db.Uuid
+  studentId    String @map("student_id") @db.Uuid
+  name         String @db.VarChar(120)
+  relationship String @db.VarChar(40)
+  phone        String @db.VarChar(20)
+  sortOrder    Int    @default(0) @map("sort_order")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  student Student @relation(fields: [tenantId, studentId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@map("emergency_contacts")
+}
+
+/// FR-029/030 — one guardian may be linked to several students (siblings) in the same tenant.
+model Guardian {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  fullName   String   @map("full_name") @db.VarChar(120)
+  fullNameBn String?  @map("full_name_bn") @db.VarChar(120)
+  /// Tenant-unique: the natural key used for duplicate detection.
+  phone      String   @db.VarChar(20)
+  email      String?  @db.VarChar(254)
+  occupation String?  @db.VarChar(80)
+  /// Sensitive: returned only to holders of student.manage.
+  nid        String?  @db.VarChar(17)
+  address    String?  @db.VarChar(300)
+  /// Portal login identity, once invited (GUARDIAN role).
+  userId     String?  @map("user_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  students StudentGuardian[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, phone])
+  @@map("guardians")
+}
+
+model StudentGuardian {
+  id               String               @id @default(uuid(7)) @db.Uuid
+  tenantId         String               @map("tenant_id") @db.Uuid
+  studentId        String               @map("student_id") @db.Uuid
+  guardianId       String               @map("guardian_id") @db.Uuid
+  relationship     GuardianRelationship
+  isPrimary        Boolean              @default(false) @map("is_primary")
+  livesWithStudent Boolean              @default(true) @map("lives_with_student")
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  student  Student  @relation(fields: [tenantId, studentId], references: [tenantId, id], onDelete: Cascade)
+  guardian Guardian @relation(fields: [tenantId, guardianId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, studentId, guardianId])
+  @@index([tenantId, guardianId])
+  @@map("student_guardians")
+}
+
+/// FR-031 / BR-004 — placement history. Rows are never re-pointed or deleted (trigger, 0004).
+model Enrollment {
+  id                   String           @id @default(uuid(7)) @db.Uuid
+  tenantId             String           @map("tenant_id") @db.Uuid
+  studentId            String           @map("student_id") @db.Uuid
+  academicYearId       String           @map("academic_year_id") @db.Uuid
+  classId              String           @map("class_id") @db.Uuid
+  sectionId            String           @map("section_id") @db.Uuid
+  rollNo               Int?             @map("roll_no")
+  status               EnrollmentStatus @default(ACTIVE)
+  enrolledOn           DateTime         @map("enrolled_on") @db.Date
+  endedOn              DateTime?        @map("ended_on") @db.Date
+  previousEnrollmentId String?          @map("previous_enrollment_id") @db.Uuid
+  createdById          String?          @map("created_by_id") @db.Uuid
+  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  student      Student      @relation(fields: [tenantId, studentId], references: [tenantId, id], onDelete: Restrict)
+  academicYear AcademicYear @relation(fields: [tenantId, academicYearId], references: [tenantId, id], onDelete: Restrict)
+  class        SchoolClass  @relation(fields: [tenantId, classId], references: [tenantId, id], onDelete: Restrict)
+  section      Section      @relation(fields: [tenantId, classId, sectionId], references: [tenantId, classId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, studentId, academicYearId])
+  @@index([tenantId, academicYearId, sectionId])
+  @@map("enrollments")
+}
+
+/// FR-032 — preview → commit. Commit is all-or-nothing and only when there are zero errors.
+model ImportJob {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  tenantId       String       @map("tenant_id") @db.Uuid
+  kind           String       @db.VarChar(30)
+  status         ImportStatus @default(PREVIEWED)
+  academicYearId String       @map("academic_year_id") @db.Uuid
+  fileName       String?      @map("file_name") @db.VarChar(200)
+  checksum       String       @db.Char(64)
+  totalRows      Int          @map("total_rows")
+  validRows      Int          @map("valid_rows")
+  /// Normalised rows ready to commit (only stored when every row is valid).
+  rows           Json?
+  issues         Json
+  createdById    String       @map("created_by_id") @db.Uuid
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  committedAt    DateTime?    @map("committed_at") @db.Timestamptz(3)
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  academicYear AcademicYear @relation(fields: [tenantId, academicYearId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@map("import_jobs")
 }

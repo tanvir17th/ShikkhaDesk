@@ -87,8 +87,12 @@ describe("tenant switching (FR-006)", () => {
     const inB = await api(app).post("/api/v1/auth/switch-tenant").set(bearer(inA.body.accessToken)).send({ tenantId: fx.b.id }).expect(200);
     const meB = await api(app).get("/api/v1/auth/me").set(bearer(inB.body.accessToken)).expect(200);
     expect(meB.body.activeTenantId).toBe(fx.b.id);
-    // In B she is only a TEACHER: the A-side coordinator permissions do not travel with her.
-    await api(app).get("/api/v1/tenant/institutions").set(bearer(inB.body.accessToken)).expect(403);
+    // In B she is only a TEACHER: she sees B's institution only, and the A-side
+    // coordinator permissions do not travel with her.
+    const instB = await api(app).get("/api/v1/tenant/institutions").set(bearer(inB.body.accessToken)).expect(200);
+    expect(instB.body.map((i: { code: string }) => i.code)).toEqual(["CMS"]);
+    await api(app).get("/api/v1/tenant/members").set(bearer(inB.body.accessToken)).expect(403);
+    await api(app).post("/api/v1/tenant/academic-years").set(bearer(inB.body.accessToken)).send({ institutionId: instB.body[0].id, name: "X", startDate: "2040-01-01", endDate: "2040-12-31" }).expect(403);
 
     // The tenant-A access token is dead once the session moved to B.
     const stale = await api(app).get("/api/v1/tenant/institutions").set(bearer(inA.body.accessToken)).expect(401);

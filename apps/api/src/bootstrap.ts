@@ -9,6 +9,8 @@ import { loadEnv } from "./config/env.js";
 export function configureApp(app: INestApplication) {
   const env = loadEnv();
   app.use(helmet());
+  // CSV imports arrive as JSON text (≤ 2 MB of CSV); everything else is far smaller.
+  (app as unknown as { useBodyParser: (t: string, o: object) => void }).useBodyParser("json", { limit: "3mb" });
   app.enableCors({ origin: env.CORS_ORIGINS, credentials: true, maxAge: 600 });
   const correlation = new CorrelationMiddleware();
   app.use(correlation.use.bind(correlation));

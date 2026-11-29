@@ -23,10 +23,11 @@ packages/
 ```bash
 pnpm install
 cp apps/api/.env.example apps/api/.env   # then set JWT_ACCESS_SECRET
-pnpm db:up                                # Postgres 17 on localhost:5433 (docker compose)
+cp apps/web/.env.example apps/web/.env.local
+pnpm db:up                                # Postgres 17 (:5433) + SeaweedFS S3 (:9010) via docker compose
 pnpm db:migrate                           # prisma migrate deploy (as schema owner)
 pnpm db:seed                              # 2 tenants + sample users; prints logins
-pnpm dev                                  # web :3000 (/bn/design-system) · api :4000/api/v1
+pnpm dev                                  # web :3000 (/bn/login) · api :4000/api/v1
 ```
 
 API docs (non-production only): http://localhost:4000/api/docs
@@ -49,6 +50,28 @@ Seeded logins all use `ShikkhaDesk@2026!` (dev only):
 | rahima.akter@example.test | both tenants | TEACHER + ACADEMIC_COORDINATOR (A), TEACHER (B) |
 | headmaster@ctg-model.test | Chattogram Model School | TENANT_OWNER |
 | 01911000301 (mobile) | Chattogram Model School | GUARDIAN |
+
+## Phase 3 — institution, academics, staff, students
+
+| Area | Where the rule is enforced |
+| --- | --- |
+| Academic years / terms never overlap | PostgreSQL `EXCLUDE USING gist` + friendly 409 |
+| One subject teacher per section-subject, one class teacher per section, at any date | partial exclusion constraints on `teacher_assignments` |
+| Published grading versions are frozen; changes = new version | triggers on `grade_bands` / `grading_scale_versions` |
+| Enrollment history is immutable; promotion creates a new row | `enrollments_guard` trigger, composite FK `(tenant, class, section)` |
+| Status lifecycle + append-only history | `STUDENT_TRANSITIONS` (shared) + trigger |
+| Guardian phone is tenant-unique; siblings share one guardian | unique `(tenant_id, phone)`; API never silently merges |
+| CSV import is all-or-nothing | preview stores normalised rows; commit only with zero issues, one transaction |
+| Files are private | presigned PUT/GET (5 min / 2 min), server-chosen keys, magic-byte check |
+| Sensitive IDs (birth reg., NID) | returned only to `student.manage` holders |
+
+The web app talks to the API only through a same-origin BFF (`/api/bff/*`): sessions live in
+httpOnly cookies, tokens never reach browser JavaScript, refresh rotation happens server-side,
+and cross-origin writes are rejected. UI strings live in `apps/web/scripts/messages.py`
+(EN + BN side by side) → `python3 apps/web/scripts/messages.py` regenerates both catalogs.
+
+System roles (TEACHER, ACCOUNTANT, …) are synced to `@shikkhadesk/shared` on API boot, so a
+change to the role matrix reaches every tenant without a data migration.
 
 ## Tenant isolation (Phase 2)
 
@@ -94,7 +117,9 @@ A test fails if any table with `tenant_id` lacks forced RLS.
 
 ## Known follow-ups
 
-- Wire the web app to the API (login page, session cookie handling, tenant picker).
+- Password-reset and invite-acceptance screens (API is ready).
+- Malware scanning adapter for uploads (files are marked `NOT_SCANNED` until one exists).
+- Section transfers within a year and roll re-numbering tools.
 - Redis-backed rate limiting + principal cache before running more than one API instance.
 - Email/SMS provider adapters for `NotificationPort` (dev uses an in-memory outbox).
 - Replace the placeholder logo SVG (`apps/web/src/components/brand/logo.tsx`) with the official vector.

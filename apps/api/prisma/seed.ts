@@ -10,6 +10,7 @@ import type { TenantRoleKey } from "@shikkhadesk/shared";
 import { createControlClient } from "../src/database/prisma.factory.js";
 import { PasswordService } from "../src/identity/password.service.js";
 import { provisionTenant, syncPermissionCatalog } from "../src/platform/provisioning.js";
+import { seedAcademics } from "./seed-academics.js";
 
 export const SEED_PASSWORD = "ShikkhaDesk@2026!";
 
@@ -20,11 +21,14 @@ if (process.env.NODE_ENV === "production") throw new Error("Refusing to seed a p
 const db = createControlClient(url);
 const passwords = new PasswordService();
 
+/** Layered: each layer runs only if its data is missing, so existing dev DBs upgrade in place. */
 async function main() {
-  if ((await db.tenant.count()) > 0) {
-    console.log("Seed skipped: database already has tenants (run db:reset first).");
-    return;
-  }
+  if ((await db.tenant.count()) === 0) await seedIdentity();
+  else console.log("Identity seed skipped: tenants already present.");
+  await seedAcademics(db);
+}
+
+async function seedIdentity() {
   const hash = await passwords.hash(SEED_PASSWORD);
 
   await syncPermissionCatalog(db);

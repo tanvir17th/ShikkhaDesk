@@ -1,7 +1,7 @@
 import { locale } from "next/root-params";
 import { redirect } from "@/i18n/navigation";
 
-// Until the authenticated app shell lands, the locale home is the design-system preview.
+// Signed-in users land on their first permitted screen via /login; the proxy guards app routes.
 export default async function LocaleHome() {
-  redirect({ href: "/design-system", locale: (await locale()) as "bn" | "en" });
+  redirect({ href: "/students", locale: (await locale()) as "bn" | "en" });
 }

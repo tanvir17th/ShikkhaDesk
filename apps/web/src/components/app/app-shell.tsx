@@ -1,0 +1,225 @@
+"use client";
+
+import { Suspense, useState, type ReactNode } from "react";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
+import { Check, ChevronsUpDown, LogOut, Menu, Shield } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { LogoMark, Wordmark } from "@/components/brand/logo";
+import { LangToggle, ThemeSwitcher } from "@/components/shell/controls";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { fileUrl } from "@/lib/client/upload";
+import { api } from "@/lib/client/api";
+import { useInstitutionId, useSession } from "@/lib/client/session";
+import { cn } from "@/lib/utils";
+import { APP_NAV, homeFor } from "./nav";
+
+/** Production shell: same visual language as the Phase 1 preview, wired to the real session. */
+export function AppShell({ children }: { children: ReactNode }) {
+  const { me, isLoading } = useSession();
+  const perms = new Set(me?.permissions ?? []);
+  const groups = APP_NAV.map((g) => ({ ...g, items: g.items.filter((i) => perms.has(i.permission)) })).filter((g) => g.items.length);
+  const [open, setOpen] = useState(false);
+
+  // usePathname() is request-time data on dynamic routes → keep it inside Suspense so the
+  // rest of the shell stays in the prerendered static shell (Cache Components).
+  const nav = (
+    <Suspense fallback={<NavSkeleton />}>
+      <SidebarNav groups={groups} onNavigate={() => setOpen(false)} loading={isLoading} />
+    </Suspense>
+  );
+
+  return (
+    <div className="flex h-dvh overflow-hidden bg-background">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar lg:flex" aria-label="Primary">
+        <Brand />
+        {nav}
+        <p className="border-t border-sidebar-border px-4 py-3 text-[11px] text-muted-foreground">Powered by ShikkhaDesk</p>
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-card px-3 lg:px-5">
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open navigation">
+                <Menu />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="w-72 bg-sidebar p-0">
+              <SheetHeader className="sr-only">
+                <SheetTitle>Navigation</SheetTitle>
+              </SheetHeader>
+              <Brand />
+              {nav}
+            </SheetContent>
+          </Sheet>
+          <TenantSwitcher />
+          <div className="ml-auto flex items-center gap-1.5">
+            <Suspense fallback={<div className="h-8 w-[5.5rem] rounded-lg border" />}>
+              <LangToggle />
+            </Suspense>
+            <ThemeSwitcher />
+            <UserMenu name={me?.user.fullName} />
+          </div>
+        </header>
+        <main className="min-h-0 flex-1 overflow-y-auto">
+          <Suspense fallback={<NavSkeleton />}>{children}</Suspense>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function Brand() {
+  const { institution } = useInstitutionId();
+  const { me } = useSession();
+  const logo = useQuery({
+    queryKey: ["logo", institution?.id],
+    enabled: !!institution,
+    queryFn: async () => {
+      const inst = await api<{ logoFileId: string | null }>(`tenant/institutions/${institution!.id}`);
+      return inst.logoFileId ? fileUrl(inst.logoFileId) : null;
+    },
+    staleTime: 90_000, // presigned URLs live 120 s
+  });
+  return (
+    <div className="flex h-14 items-center gap-2.5 border-b border-sidebar-border px-4">
+      {logo.data ? (
+        // eslint-disable-next-line @next/next/no-img-element -- short-lived presigned URL
+        <img src={logo.data} alt="" className="size-8 shrink-0 rounded object-contain" />
+      ) : (
+        <LogoMark className="size-8" />
+      )}
+      <span className="min-w-0 truncate text-sm font-semibold">{me?.activeTenant?.tenantName ?? <Wordmark />}</span>
+    </div>
+  );
+}
+
+function NavSkeleton() {
+  return (
+    <div className="space-y-2 p-3">
+      {Array.from({ length: 6 }, (_, i) => (
+        <Skeleton key={i} className="h-8 w-full" />
+      ))}
+    </div>
+  );
+}
+
+function SidebarNav({ groups, onNavigate, loading }: { groups: typeof APP_NAV; onNavigate: () => void; loading: boolean }) {
+  const t = useTranslations();
+  const pathname = usePathname();
+  if (loading) return <NavSkeleton />;
+  return (
+    <nav className="flex-1 overflow-y-auto px-2 py-3">
+      {groups.map((g) => (
+        <div key={g.key} className="mb-3">
+          <p className="px-2.5 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t(g.key)}</p>
+          <ul className="space-y-0.5">
+            {g.items.map((item) => {
+              const active = item.href === "/students" ? pathname === "/students" || (/^\/students\/(?!import)/.test(pathname)) : pathname.startsWith(item.href);
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={onNavigate}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                      active ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground hover:bg-accent hover:text-accent-foreground",
+                    )}
+                  >
+                    {active && <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-sidebar-primary" />}
+                    <item.icon className="size-[18px] shrink-0" />
+                    {t(item.key)}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+function TenantSwitcher() {
+  const t = useTranslations();
+  const locale = useLocale();
+  const { me } = useSession();
+  const qc = useQueryClient();
+  if (!me || me.memberships.length < 2) return null;
+  const current = me.memberships.find((m) => m.tenantId === me.activeTenantId);
+  const switchTo = async (tenantId: string) => {
+    const res = await fetch("/api/session/switch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tenantId }) });
+    if (!res.ok) return;
+    const fresh = await api<{ permissions: string[] }>("auth/me");
+    qc.clear();
+    // Full navigation on purpose: no cached query, context or component state from the
+    // previous tenant can survive into the next one.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign(`/${locale}${homeFor(new Set(fresh.permissions))}`);
+  };
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="sm" className="max-w-60 gap-2 px-2">
+          <Shield className="size-4 text-primary" />
+          <span className="truncate font-medium">{current?.tenantName ?? t("auth.selectTenant")}</span>
+          <ChevronsUpDown className="size-3.5 opacity-60" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-64">
+        <DropdownMenuLabel>{t("topbar.switchTenant")}</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {me.memberships.map((m) => (
+          <DropdownMenuItem key={m.tenantId} onSelect={() => switchTo(m.tenantId)}>
+            <Check className={cn("size-4", m.tenantId === me.activeTenantId ? "opacity-100" : "opacity-0")} />
+            <span className="flex flex-col">
+              <span>{m.tenantName}</span>
+              <span className="text-xs text-muted-foreground">{m.roles.map((r) => r.roleKey.replaceAll("_", " ").toLowerCase()).join(", ")}</span>
+            </span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function UserMenu({ name }: { name?: string }) {
+  const t = useTranslations();
+  const router = useRouter();
+  const initials = (name ?? "?").split(" ").map((p) => p[0]).slice(0, 2).join("");
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button className="rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50" aria-label={name}>
+          <Avatar className="size-8">
+            <AvatarFallback className="bg-secondary text-xs font-semibold text-secondary-foreground">{initials}</AvatarFallback>
+          </Avatar>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuLabel className="truncate">{name}</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onSelect={async () => {
+            await fetch("/api/session/logout", { method: "POST" });
+            router.replace("/login");
+          }}
+        >
+          <LogOut className="size-4" /> {t("common.signOut")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

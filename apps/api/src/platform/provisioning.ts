@@ -19,6 +19,28 @@ export async function syncPermissionCatalog(db: Pick<ControlPrismaClient, "permi
   }
 }
 
+/**
+ * System roles are templates, not tenant-editable: keep every tenant's copy identical to
+ * TENANT_ROLE_PERMISSIONS so changes to the matrix roll out without data migrations.
+ * (Tenant-specific permission sets will use custom, non-system roles.)
+ */
+export async function syncSystemRolePermissions(db: Pick<ControlPrismaClient, "$executeRaw">) {
+  let added = 0;
+  let removed = 0;
+  for (const key of TENANT_ROLES) {
+    const perms = [...TENANT_ROLE_PERMISSIONS[key]];
+    added += await db.$executeRaw`
+      INSERT INTO role_permissions (tenant_id, role_id, permission_key)
+      SELECT r.tenant_id, r.id, p.key FROM roles r CROSS JOIN unnest(${perms}::text[]) AS p(key)
+      WHERE r.is_system AND r.key = ${key}
+      ON CONFLICT DO NOTHING`;
+    removed += await db.$executeRaw`
+      DELETE FROM role_permissions rp USING roles r
+      WHERE rp.role_id = r.id AND r.is_system AND r.key = ${key} AND NOT (rp.permission_key = ANY(${perms}::text[]))`;
+  }
+  return { added, removed };
+}
+
 export interface ProvisionTenantInput {
   name: string;
   slug: string;

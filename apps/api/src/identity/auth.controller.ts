@@ -54,8 +54,16 @@ export class AuthController {
   @AllowAuthenticated()
   @ApiBearerAuth()
   @Get("me")
-  me(@CurrentPrincipal() p: Principal) {
-    return this.auth.me(p.userId, p.tenant?.tenantId ?? null);
+  async me(@CurrentPrincipal() p: Principal) {
+    const me = await this.auth.me(p.userId, p.tenant?.tenantId ?? null);
+    // Effective permissions + scopes for UI decisions (navigation, buttons). The server
+    // still enforces every request; this is presentation only.
+    return {
+      ...me,
+      activeTenant: me.memberships.find((m) => m.tenantId === p.tenant?.tenantId) ?? null,
+      permissions: [...new Set(p.tenant?.grants.flatMap((g) => [...g.permissions]) ?? []), ...p.platformPermissions].sort(),
+      grants: p.tenant?.grants.map((g) => ({ roleKey: g.roleKey, scopeType: g.scopeType, institutionId: g.institutionId, campusId: g.campusId })) ?? [],
+    };
   }
 
   @AllowAuthenticated()

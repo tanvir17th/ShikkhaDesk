@@ -4,3 +4,8 @@ export * from "./permissions.ts";
 export * from "./errors.ts";
 export * from "./schemas/auth.ts";
 export * from "./schemas/tenancy.ts";
+export * from "./schemas/common.ts";
+export * from "./schemas/institution.ts";
+export * from "./schemas/staff.ts";
+export * from "./schemas/student.ts";
+export * from "./schemas/files.ts";

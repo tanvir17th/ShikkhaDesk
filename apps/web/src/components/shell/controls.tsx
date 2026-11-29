@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { useTheme, type ThemePref } from "@/lib/prefs/preferences";
@@ -21,11 +21,11 @@ import { useTenantPreview } from "@/lib/tenant/tenant-preview";
 import { cn } from "@/lib/utils";
 
 export function LangToggle({ className }: { className?: string }) {
+  const t = useTranslations();
   const lang = useLocale();
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
-  const { t } = useTenantPreview();
   return (
     <div
       role="radiogroup"
@@ -56,7 +56,7 @@ const THEME_ICON = { light: Sun, dark: Moon, system: Monitor } as const;
 
 export function ThemeSwitcher() {
   const { theme, setTheme } = useTheme();
-  const { t } = useTenantPreview();
+  const t = useTranslations();
   const Icon = THEME_ICON[theme];
   return (
     <DropdownMenu>

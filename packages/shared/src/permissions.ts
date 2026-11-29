@@ -87,12 +87,12 @@ export const TENANT_ROLE_PERMISSIONS: Record<TenantRoleKey, readonly Permission[
     "academic.read", "academic.manage", "timetable.read", "timetable.manage", "attendance.read",
     "exam.read", "exam.manage", "result.approve", "report.read",
   ],
-  TEACHER: ["dashboard.read", "student.read", "academic.read", "timetable.read", "attendance.read", "attendance.record", "exam.read", "marks.enter"],
+  TEACHER: ["dashboard.read", "institution.read", "campus.read", "student.read", "academic.read", "timetable.read", "attendance.read", "attendance.record", "exam.read", "marks.enter"],
   ACCOUNTANT: [
-    "dashboard.read", "student.read", "finance.read", "fee.manage", "invoice.manage",
+    "dashboard.read", "institution.read", "campus.read", "student.read", "finance.read", "fee.manage", "invoice.manage",
     "payment.record", "payment.reverse", "report.read", "report.export",
   ],
-  ADMISSION_OFFICER: ["dashboard.read", "student.read", "student.manage", "admission.read", "admission.manage"],
+  ADMISSION_OFFICER: ["dashboard.read", "institution.read", "campus.read", "student.read", "student.manage", "admission.read", "admission.manage"],
   STUDENT: ["portal.self"],
   GUARDIAN: ["portal.guardian"],
 };

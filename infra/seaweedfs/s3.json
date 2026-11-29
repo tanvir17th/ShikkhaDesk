@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "shikkhadesk-dev",
+      "credentials": [{ "accessKey": "shikkhadesk", "secretKey": "shikkhadesk-s3-dev" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

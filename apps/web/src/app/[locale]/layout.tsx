@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { routing } from "@/i18n/routing";
+import { QueryProvider } from "@/lib/client/providers";
 import { PREFS_SCRIPT } from "@/lib/prefs/preferences";
 import "../globals.css";
 
@@ -49,10 +50,12 @@ export default async function LocaleLayout({ children }: Readonly<{ children: Re
       </head>
       <body className="min-h-full">
         <NextIntlClientProvider>
-          <TooltipProvider delayDuration={300}>
-            {children}
-            <Toaster position="bottom-right" />
-          </TooltipProvider>
+          <QueryProvider>
+            <TooltipProvider delayDuration={300}>
+              {children}
+              <Toaster position="bottom-right" />
+            </TooltipProvider>
+          </QueryProvider>
         </NextIntlClientProvider>
       </body>
     </html>
