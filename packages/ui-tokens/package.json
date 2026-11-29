@@ -1,0 +1,20 @@
+{
+  "name": "@shikkhadesk/ui-tokens",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ShikkhaDesk design tokens: palette, semantic tokens, contrast utilities and tenant accent derivation. Platform-agnostic (web + React Native).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./theme.css": "./theme.css"
+  },
+  "scripts": {
+    "build": "node scripts/build-css.ts",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "typescript": "^5"
+  }
+}

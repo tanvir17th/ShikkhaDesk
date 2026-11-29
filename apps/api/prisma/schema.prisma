@@ -1,0 +1,462 @@
+// ShikkhaDesk — core schema (Phase 2: SaaS control plane + identity & access).
+//
+// Tenant isolation rules (SRS 7.2 / 7.3), enforced in THREE layers:
+//   1. Every tenant-owned table has a NOT NULL tenant_id.
+//   2. Every tenant-owned table exposes UNIQUE (tenant_id, id), and children reference
+//      parents through COMPOSITE (tenant_id, <parent>_id) foreign keys — a row in
+//      tenant A physically cannot point at a row in tenant B.
+//   3. PostgreSQL row-level security (migration 0002_rls) filters by
+//      app.current_tenant_id for the runtime role, which owns nothing and cannot bypass RLS.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums (mirrored in @shikkhadesk/shared) ────────────────────────────────────
+
+enum TenantStatus {
+  TRIAL
+  ACTIVE
+  GRACE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+  REVOKED
+}
+
+enum ScopeType {
+  TENANT
+  INSTITUTION
+  CAMPUS
+}
+
+enum PlatformRole {
+  SAAS_SUPER_ADMIN
+  SAAS_SUPPORT_OPERATOR
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  GRACE
+  CANCELED
+  EXPIRED
+}
+
+enum BillingInterval {
+  MONTHLY
+  YEARLY
+}
+
+enum EntitlementSource {
+  PLAN
+  OVERRIDE
+}
+
+enum SaasInvoiceStatus {
+  DRAFT
+  OPEN
+  PAID
+  VOID
+  UNCOLLECTIBLE
+}
+
+enum InstitutionType {
+  SCHOOL
+  COLLEGE
+  SCHOOL_AND_COLLEGE
+  MADRASA
+  OTHER
+}
+
+enum AuditActorType {
+  USER
+  PLATFORM_USER
+  SYSTEM
+}
+
+// ─── SaaS control plane ─────────────────────────────────────────────────────────
+
+/// A subscribing customer: the root of every tenant-owned record.
+model Tenant {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  slug          String       @unique @db.VarChar(63)
+  name          String       @db.VarChar(160)
+  status        TenantStatus @default(TRIAL)
+  timezone      String       @default("Asia/Dhaka") @db.VarChar(64)
+  defaultLocale String       @default("bn") @map("default_locale") @db.VarChar(8)
+  /// White-label accent (validated + AA-adjusted by @shikkhadesk/ui-tokens at render time).
+  brandAccent   String?      @map("brand_accent") @db.VarChar(7)
+  logoAssetKey  String?      @map("logo_asset_key") @db.VarChar(255)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt    DateTime?    @map("archived_at") @db.Timestamptz(3)
+
+  subscriptions  Subscription[]
+  memberships    Membership[]
+  roles          Role[]
+  institutions   Institution[]
+  auditLogs      AuditLog[]
+  refreshTokens  RefreshToken[]
+  saasInvoices   SaasInvoice[]
+  entitlements   SubscriptionEntitlement[]
+  campuses       Campus[]
+  membershipRole MembershipRole[]
+  rolePermission RolePermission[]
+
+  @@map("tenants")
+}
+
+model SubscriptionPlan {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  code            String          @unique @db.VarChar(40)
+  name            String          @db.VarChar(120)
+  /// Price in minor units (paisa) — never floating point (SRS 7.2).
+  priceMinor      BigInt          @map("price_minor")
+  currency        String          @default("BDT") @db.Char(3)
+  billingInterval BillingInterval @default(YEARLY) @map("billing_interval")
+  /// Default entitlements, validated by `entitlementsSchema` in @shikkhadesk/shared.
+  entitlements    Json
+  isActive        Boolean         @default(true) @map("is_active")
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  subscriptions Subscription[]
+
+  @@map("subscription_plans")
+}
+
+/// FR-012. A partial unique index (migration 0002) allows only one live subscription per tenant.
+model Subscription {
+  id                 String             @id @default(uuid(7)) @db.Uuid
+  tenantId           String             @map("tenant_id") @db.Uuid
+  planId             String             @map("plan_id") @db.Uuid
+  status             SubscriptionStatus @default(TRIALING)
+  startedAt          DateTime           @default(now()) @map("started_at") @db.Timestamptz(3)
+  currentPeriodStart DateTime           @map("current_period_start") @db.Timestamptz(3)
+  currentPeriodEnd   DateTime           @map("current_period_end") @db.Timestamptz(3)
+  trialEndsAt        DateTime?          @map("trial_ends_at") @db.Timestamptz(3)
+  graceEndsAt        DateTime?          @map("grace_ends_at") @db.Timestamptz(3)
+  canceledAt         DateTime?          @map("canceled_at") @db.Timestamptz(3)
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant       Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  plan         SubscriptionPlan          @relation(fields: [planId], references: [id], onDelete: Restrict)
+  entitlements SubscriptionEntitlement[]
+  invoices     SaasInvoice[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status])
+  @@map("subscriptions")
+}
+
+/// Effective entitlements per subscription: plan defaults materialised + per-tenant overrides (FR-011, FR-014).
+model SubscriptionEntitlement {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  tenantId       String            @map("tenant_id") @db.Uuid
+  subscriptionId String            @map("subscription_id") @db.Uuid
+  featureKey     String            @map("feature_key") @db.VarChar(80)
+  enabled        Boolean           @default(true)
+  limitValue     Int?              @map("limit_value")
+  source         EntitlementSource @default(PLAN)
+  effectiveFrom  DateTime          @default(now()) @map("effective_from") @db.Timestamptz(3)
+  effectiveTo    DateTime?         @map("effective_to") @db.Timestamptz(3)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  subscription Subscription @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, subscriptionId, featureKey, source])
+  @@map("subscription_entitlements")
+}
+
+/// ShikkhaDesk → tenant billing. Deliberately separate from institution → student fee
+/// invoices, which will live in the finance module (FR-013, BR-008).
+model SaasInvoice {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  tenantId       String            @map("tenant_id") @db.Uuid
+  subscriptionId String            @map("subscription_id") @db.Uuid
+  number         String            @unique @db.VarChar(40)
+  status         SaasInvoiceStatus @default(DRAFT)
+  currency       String            @default("BDT") @db.Char(3)
+  subtotalMinor  BigInt            @map("subtotal_minor")
+  taxMinor       BigInt            @default(0) @map("tax_minor")
+  totalMinor     BigInt            @map("total_minor")
+  periodStart    DateTime          @map("period_start") @db.Timestamptz(3)
+  periodEnd      DateTime          @map("period_end") @db.Timestamptz(3)
+  issuedAt       DateTime?         @map("issued_at") @db.Timestamptz(3)
+  dueAt          DateTime?         @map("due_at") @db.Timestamptz(3)
+  paidAt         DateTime?         @map("paid_at") @db.Timestamptz(3)
+  providerRef    String?           @map("provider_ref") @db.VarChar(120)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  subscription Subscription @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status])
+  @@map("saas_invoices")
+}
+
+// ─── Identity & access ──────────────────────────────────────────────────────────
+
+/// Global login identity (Appendix A). May hold memberships in many tenants.
+model User {
+  id                String     @id @default(uuid(7)) @db.Uuid
+  /// Stored lower-cased (normalised by identifierSchema).
+  email             String?    @unique @db.VarChar(254)
+  /// Stored in local BD format 01XXXXXXXXX.
+  phone             String?    @unique @db.VarChar(20)
+  fullName          String     @map("full_name") @db.VarChar(120)
+  /// Argon2id PHC string. NULL until an invited user sets a password.
+  /// The runtime role has NO column privilege on this field (migration 0002).
+  passwordHash      String?    @map("password_hash") @db.VarChar(255)
+  status            UserStatus @default(ACTIVE)
+  passwordChangedAt DateTime?  @map("password_changed_at") @db.Timestamptz(3)
+  failedLoginCount  Int        @default(0) @map("failed_login_count")
+  lockedUntil       DateTime?  @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt       DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  memberships         Membership[]
+  platformRoles       PlatformRoleAssignment[]
+  refreshTokens       RefreshToken[]
+  passwordResetTokens PasswordResetToken[]
+
+  @@map("users")
+}
+
+/// ShikkhaDesk staff roles. Held outside any tenant.
+model PlatformRoleAssignment {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  userId      String       @map("user_id") @db.Uuid
+  role        PlatformRole
+  grantedAt   DateTime     @default(now()) @map("granted_at") @db.Timestamptz(3)
+  grantedById String?      @map("granted_by_id") @db.Uuid
+  revokedAt   DateTime?    @map("revoked_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, role])
+  @@map("platform_role_assignments")
+}
+
+/// Educational organisation inside a tenant (Tenant → Institution → Campus).
+model Institution {
+  id        String          @id @default(uuid(7)) @db.Uuid
+  tenantId  String          @map("tenant_id") @db.Uuid
+  code      String          @db.VarChar(32)
+  name      String          @db.VarChar(160)
+  nameBn    String?         @map("name_bn") @db.VarChar(160)
+  type      InstitutionType @default(SCHOOL)
+  isActive  Boolean         @default(true) @map("is_active")
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  campuses        Campus[]
+  membershipRoles MembershipRole[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@map("institutions")
+}
+
+model Campus {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  institutionId String   @map("institution_id") @db.Uuid
+  code          String   @db.VarChar(32)
+  name          String   @db.VarChar(160)
+  address       String?  @db.VarChar(400)
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  institution     Institution      @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
+  membershipRoles MembershipRole[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@map("campuses")
+}
+
+/// Links a user to a tenant (SRS 3.1). Access is always evaluated against an ACTIVE membership.
+model Membership {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  tenantId    String           @map("tenant_id") @db.Uuid
+  userId      String           @map("user_id") @db.Uuid
+  status      MembershipStatus @default(INVITED)
+  invitedAt   DateTime         @default(now()) @map("invited_at") @db.Timestamptz(3)
+  activatedAt DateTime?        @map("activated_at") @db.Timestamptz(3)
+  suspendedAt DateTime?        @map("suspended_at") @db.Timestamptz(3)
+  revokedAt   DateTime?        @map("revoked_at") @db.Timestamptz(3)
+  createdById String?          @map("created_by_id") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user   User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  roles  MembershipRole[]
+
+  @@unique([tenantId, userId])
+  @@unique([tenantId, id])
+  @@index([userId])
+  @@map("memberships")
+}
+
+/// Global permission catalog — mirrors PERMISSIONS in @shikkhadesk/shared.
+model Permission {
+  key         String  @id @db.VarChar(80)
+  description String  @db.VarChar(255)
+  module      String  @db.VarChar(40)
+
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+/// Per-tenant roles. System roles are copied from templates on tenant creation, so a
+/// tenant can never reference another tenant's role (and can later add custom roles).
+model Role {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  key         String   @db.VarChar(60)
+  name        String   @db.VarChar(120)
+  nameBn      String?  @map("name_bn") @db.VarChar(120)
+  isSystem    Boolean  @default(false) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  permissions RolePermission[]
+  members     MembershipRole[]
+
+  @@unique([tenantId, key])
+  @@unique([tenantId, id])
+  @@map("roles")
+}
+
+model RolePermission {
+  tenantId      String @map("tenant_id") @db.Uuid
+  roleId        String @map("role_id") @db.Uuid
+  permissionKey String @map("permission_key") @db.VarChar(80)
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  role       Role       @relation(fields: [tenantId, roleId], references: [tenantId, id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionKey], references: [key], onDelete: Restrict)
+
+  @@id([roleId, permissionKey])
+  @@index([tenantId])
+  @@map("role_permissions")
+}
+
+/// A role granted to a membership at a scope (tenant-wide, one institution, or one campus).
+/// Scope consistency + uniqueness (NULLS NOT DISTINCT) are enforced in migration 0002.
+model MembershipRole {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  membershipId  String    @map("membership_id") @db.Uuid
+  roleId        String    @map("role_id") @db.Uuid
+  scopeType     ScopeType @default(TENANT) @map("scope_type")
+  institutionId String?   @map("institution_id") @db.Uuid
+  campusId      String?   @map("campus_id") @db.Uuid
+  grantedAt     DateTime  @default(now()) @map("granted_at") @db.Timestamptz(3)
+  grantedById   String?   @map("granted_by_id") @db.Uuid
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  membership  Membership   @relation(fields: [tenantId, membershipId], references: [tenantId, id], onDelete: Cascade)
+  role        Role         @relation(fields: [tenantId, roleId], references: [tenantId, id], onDelete: Restrict)
+  institution Institution? @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
+  campus      Campus?      @relation(fields: [tenantId, campusId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, membershipId])
+  @@map("membership_roles")
+}
+
+/// Rotating refresh tokens (FR-008). Only a SHA-256 hash is stored; a family groups one
+/// login session so reuse of a rotated token revokes the whole family.
+model RefreshToken {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  familyId       String    @map("family_id") @db.Uuid
+  tokenHash      String    @unique @map("token_hash") @db.Char(64)
+  /// Tenant this session is currently switched into (verified at issue time).
+  activeTenantId String?   @map("active_tenant_id") @db.Uuid
+  issuedAt       DateTime  @default(now()) @map("issued_at") @db.Timestamptz(3)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedReason  String?   @map("revoked_reason") @db.VarChar(40)
+  replacedById   String?   @map("replaced_by_id") @db.Uuid
+  userAgent      String?   @map("user_agent") @db.VarChar(255)
+  ipAddress      String?   @map("ip_address") @db.VarChar(45)
+
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activeTenant Tenant? @relation(fields: [activeTenantId], references: [id], onDelete: SetNull)
+
+  @@index([familyId])
+  @@index([userId, revokedAt])
+  @@map("refresh_tokens")
+}
+
+/// FR-002: time-limited, single-use reset tokens (hash only).
+model PasswordResetToken {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  tokenHash   String    @unique @map("token_hash") @db.Char(64)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt      DateTime? @map("used_at") @db.Timestamptz(3)
+  requestedIp String?   @map("requested_ip") @db.VarChar(45)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+/// Append-only (FR-084/085): UPDATE/DELETE revoked from runtime roles and blocked by trigger.
+/// tenant_id is NULL for platform/security events that precede tenant selection.
+model AuditLog {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  tenantId      String?        @map("tenant_id") @db.Uuid
+  actorType     AuditActorType @default(USER) @map("actor_type")
+  actorUserId   String?        @map("actor_user_id") @db.Uuid
+  action        String         @db.VarChar(80)
+  targetType    String?        @map("target_type") @db.VarChar(60)
+  targetId      String?        @map("target_id") @db.VarChar(64)
+  metadata      Json?
+  ipAddress     String?        @map("ip_address") @db.VarChar(45)
+  userAgent     String?        @map("user_agent") @db.VarChar(255)
+  correlationId String?        @map("correlation_id") @db.VarChar(64)
+  occurredAt    DateTime       @default(now()) @map("occurred_at") @db.Timestamptz(3)
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, occurredAt(sort: Desc)])
+  @@index([actorUserId, occurredAt(sort: Desc)])
+  @@map("audit_logs")
+}

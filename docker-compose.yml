@@ -1,0 +1,23 @@
+# Local development infrastructure for ShikkhaDesk.
+# Port 5433 to avoid clashing with other local Postgres instances.
+name: shikkhadesk
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: shikkhadesk-postgres
+    environment:
+      POSTGRES_USER: shikkhadesk_owner
+      POSTGRES_PASSWORD: shikkhadesk_owner_dev
+      POSTGRES_DB: shikkhadesk
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shikkhadesk_owner -d shikkhadesk"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  pgdata:

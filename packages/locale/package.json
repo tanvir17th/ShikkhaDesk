@@ -1,0 +1,16 @@
+{
+  "name": "@shikkhadesk/locale",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Locale-aware formatting for ShikkhaDesk (BN/EN digits, lakh/crore grouping, money in minor units, tenant timezone). Shared by web, API (PDFs) and mobile.",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "typescript": "^5"
+  }
+}

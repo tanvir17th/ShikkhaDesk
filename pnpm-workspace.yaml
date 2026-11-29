@@ -1,0 +1,14 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# pnpm 12 runs no dependency build scripts unless allowed here.
+allowBuilds:
+  sharp: false
+  unrs-resolver: false
+  "@scarf/scarf": false # install telemetry
+  argon2: true # native Argon2id binding
+  "@prisma/engines": true
+  prisma: true
+  "@swc/core": true
+  esbuild: true
