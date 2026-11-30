@@ -34,3 +34,7 @@ export const CurrentPrincipal = createParamDecorator((_: unknown, ctx: Execution
   if (!principal) throw new Error("CurrentPrincipal used on a route without authentication");
   return principal;
 });
+
+/** Usable even while a password change is required (who am I, sign out, change the password). */
+export const ALLOWED_WHILE_PASSWORD_CHANGE = "allowedWhilePasswordChange";
+export const AllowWhilePasswordChange = () => SetMetadata(ALLOWED_WHILE_PASSWORD_CHANGE, true);

@@ -606,6 +606,49 @@ M["platform"] = {
   },
 }
 
+# ── Phase 10: staff edit / lifecycle / logins, teacher workspace ──
+M["nav"].update({"myDashboard": ("My Dashboard", "আমার ড্যাশবোর্ড"), "myStudents": ("My Students", "আমার শিক্ষার্থী"), "classRoutine": ("Class Routine", "ক্লাস রুটিন"), "examsMarks": ("Exams & Marks Entry", "পরীক্ষা ও নম্বর এন্ট্রি")})
+M["group"].update({"teaching": ("Teaching", "পাঠদান")})
+M["auth"].update({
+  "loginIdentifier": ("Email, mobile or employee ID", "ই-মেইল, মোবাইল বা কর্মী আইডি"), "identifierHint": ("Staff: EMP-00012@your-school", "কর্মী: EMP-00012@আপনার-স্কুল (ইংরেজিতে)"),
+  "changePassword": ("Change password", "পাসওয়ার্ড পরিবর্তন"), "currentPassword": ("Current password", "বর্তমান পাসওয়ার্ড"), "newPassword": ("New password (10+ characters)", "নতুন পাসওয়ার্ড (১০+ অক্ষর)"),
+  "repeatPassword": ("Repeat new password", "নতুন পাসওয়ার্ড আবার লিখুন"), "passwordMismatch": ("The passwords don’t match.", "পাসওয়ার্ড দুটি মেলেনি।"), "passwordChanged": ("Password changed", "পাসওয়ার্ড পরিবর্তিত হয়েছে"),
+  "mustChangeHint": ("An administrator set your password. Choose your own to continue.", "প্রশাসক আপনার পাসওয়ার্ড দিয়েছেন। এগোতে নিজের পাসওয়ার্ড দিন।"),
+  "changeHint": ("You will stay signed in here and be signed out on other devices.", "এখানে সাইন ইন থাকবেন; অন্য ডিভাইসে সাইন আউট হবেন।"), "signOutInstead": ("Sign out instead", "বরং সাইন আউট করুন"),
+})
+M["invites"].update({"introStaff": ("Set up your login to open your classes, routine, attendance and marks.", "আপনার ক্লাস, রুটিন, হাজিরা ও নম্বর দেখতে লগইন তৈরি করুন।")})
+M.setdefault("students", {}).update({"myTitle": ("My Students", "আমার শিক্ষার্থী"), "myHint": ("Students in the classes you teach.", "আপনি যেসব ক্লাসে পড়ান তার শিক্ষার্থী।")})
+M["timetable"].update({"mine": ("My Schedule", "আমার সময়সূচি")})
+M.setdefault("dashboard", {}).update({
+  "myClasses": ("My classes", "আমার ক্লাস"), "classTeacher": ("Class teacher", "শ্রেণি শিক্ষক"), "studentCount": ("{count} students", "{count} জন শিক্ষার্থী"), "attendanceAction": ("Attendance", "হাজিরা"),
+  "roll": {"NONE": ("Not taken today", "আজ নেওয়া হয়নি"), "DRAFT": ("Draft", "খসড়া"), "SUBMITTED": ("Submitted", "জমা হয়েছে")},
+  "todayPeriods": ("Today’s periods", "আজকের পিরিয়ড"), "noPeriodsToday": ("No periods today.", "আজ কোনো পিরিয়ড নেই।"),
+  "noTeaching": ("You have no classes assigned yet. Ask the school office to add your teaching assignments.", "আপনাকে এখনো কোনো ক্লাস দেওয়া হয়নি। অফিসকে পাঠদানের দায়িত্ব যোগ করতে বলুন।"),
+})
+M.setdefault("staff", {}).setdefault("statuses", {}).update({"SUSPENDED": ("Suspended", "স্থগিত"), "ARCHIVED": ("Archived", "আর্কাইভকৃত")})
+M["staff"].update({
+  "editDetails": ("Edit Details", "তথ্য সম্পাদনা"), "editHint": ("Changing e-mail or mobile here does not change the sign-in of an existing login.", "এখানে ই-মেইল বা মোবাইল বদলালে বিদ্যমান লগইনের সাইন-ইন বদলায় না।"),
+  "statusMenu": ("Status", "অবস্থা"), "statusChanged": ("Status changed", "অবস্থা পরিবর্তিত"), "applyStatus": ("Change status", "অবস্থা পরিবর্তন"), "confirmStatus": ("Set {name} to “{status}”?", "{name} এর অবস্থা “{status}” করবেন?"),
+  "statusImpact": {
+    "ACTIVE": ("Back to work. A suspended login is not restored automatically.", "কাজে ফেরা। স্থগিত লগইন নিজে থেকে চালু হয় না।"), "ON_LEAVE": ("Assignments stay; class access pauses until they are Active again.", "দায়িত্ব থাকবে; সক্রিয় না হওয়া পর্যন্ত ক্লাসে প্রবেশ বন্ধ।"),
+    "SUSPENDED": ("Signs them out now and suspends their login. Assignments are kept.", "এখনই সাইন আউট ও লগইন স্থগিত হবে। দায়িত্ব থাকবে।"), "RESIGNED": ("Ends all teaching assignments and suspends their login.", "সব পাঠদানের দায়িত্ব শেষ ও লগইন স্থগিত হবে।"),
+    "ARCHIVED": ("Ends all teaching assignments and suspends their login. History is kept.", "সব পাঠদানের দায়িত্ব শেষ ও লগইন স্থগিত হবে। ইতিহাস থাকবে।"),
+  },
+  "loginRoles": {"TEACHER": ("Teacher", "শিক্ষক"), "CAMPUS_ADMIN": ("Campus admin", "ক্যাম্পাস প্রশাসক"), "ACADEMIC_COORDINATOR": ("Academic coordinator", "একাডেমিক সমন্বয়ক"), "ACCOUNTANT": ("Accountant", "হিসাবরক্ষক"), "ADMISSION_OFFICER": ("Admission officer", "ভর্তি কর্মকর্তা"), "INSTITUTION_ADMIN": ("Institution admin", "প্রতিষ্ঠান প্রশাসক"), "TENANT_OWNER": ("Owner", "মালিক"), "STUDENT": ("Student", "শিক্ষার্থী"), "GUARDIAN": ("Guardian", "অভিভাবক")},
+  "account": {
+    "title": ("Portal Login / Account", "পোর্টাল লগইন / অ্যাকাউন্ট"), "notLinked": ("No login yet", "এখনো লগইন নেই"), "notLinkedHint": ("Send a link so they choose their own password, or create the login now.", "লিংক পাঠান যাতে তারা নিজে পাসওয়ার্ড দেন, অথবা এখনই লগইন তৈরি করুন।"), "cannotInvite": ("You can’t create a login for this person in their current status.", "বর্তমান অবস্থায় এই ব্যক্তির লগইন তৈরি করা যাবে না।"),
+    "openInvite": ("Invited as {role}, until {date}", "{role} হিসেবে আমন্ত্রিত, {date} পর্যন্ত"), "invite": ("Login invite link", "লগইন আমন্ত্রণ লিংক"), "resend": ("New invite link", "নতুন আমন্ত্রণ লিংক"), "cancelInvite": ("Cancel invite", "আমন্ত্রণ বাতিল"), "createNow": ("Create Login Account Now", "এখনই লগইন তৈরি"),
+    "role": ("Role", "ভূমিকা"), "inviteTitle": ("Invite {name}", "{name} কে আমন্ত্রণ"), "inviteHint": ("A single-use link, valid 7 days. A new link cancels the old one.", "একবার ব্যবহারযোগ্য লিংক, ৭ দিন কার্যকর। নতুন লিংক পুরোনোটি বাতিল করে।"), "link": ("Invite link", "আমন্ত্রণ লিংক"), "createLink": ("Create link", "লিংক তৈরি"),
+    "once": ("Shown only now. Share it privately.", "শুধু এখনই দেখানো হচ্ছে। গোপনে পাঠান।"), "done": ("Done", "সম্পন্ন"), "copy": ("Copy", "কপি"), "copyFailed": ("Couldn’t copy — select the text instead.", "কপি হয়নি — লেখাটি নির্বাচন করুন।"),
+    "createTitle": ("Create login for {name}", "{name} এর লগইন তৈরি"), "createHint": ("They can sign in at once, also with their employee ID.", "তারা এখনই সাইন ইন করতে পারবেন, কর্মী আইডি দিয়েও।"), "resetTitle": ("Reset password for {name}", "{name} এর পাসওয়ার্ড রিসেট"), "resetHint": ("Signs them out everywhere.", "সব জায়গা থেকে সাইন আউট হবে।"),
+    "password": ("Temporary password", "অস্থায়ী পাসওয়ার্ড"), "passwordHint": ("At least 10 characters", "কমপক্ষে ১০ অক্ষর"), "generate": ("Generate", "তৈরি করুন"), "forceChange": ("Force password reset on first login", "প্রথম লগইনে পাসওয়ার্ড পরিবর্তন বাধ্যতামূলক"),
+    "signsInWith": ("Signs in with", "যা দিয়ে সাইন ইন"), "lastLogin": ("Last sign-in", "সর্বশেষ সাইন ইন"), "mustChange": ("Must change password", "পাসওয়ার্ড বদলাতে হবে"), "reset": ("Reset Password", "পাসওয়ার্ড রিসেট"), "suspend": ("Suspend Login", "লগইন স্থগিত"), "reactivate": ("Reactivate Login", "লগইন চালু"),
+    "suspendTitle": ("Suspend the login of {name}?", "{name} এর লগইন স্থগিত করবেন?"), "reactivateTitle": ("Reactivate the login of {name}?", "{name} এর লগইন চালু করবেন?"), "suspendHint": ("They are signed out immediately. The staff record is unchanged.", "সঙ্গে সঙ্গে সাইন আউট হবে। কর্মীর রেকর্ড অপরিবর্তিত।"), "reactivateHint": ("They can sign in again.", "তারা আবার সাইন ইন করতে পারবেন।"),
+    "loginSuspended": ("Login suspended", "লগইন স্থগিত হয়েছে"), "loginReactivated": ("Login reactivated", "লগইন চালু হয়েছে"),
+    "status": {"ACTIVE": ("Active", "সক্রিয়"), "INVITED": ("Invited", "আমন্ত্রিত"), "SUSPENDED": ("Suspended", "স্থগিত"), "REVOKED": ("Removed", "অপসারিত"), "DISABLED": ("Disabled", "নিষ্ক্রিয়")},
+  },
+})
+
 def split(node, idx):
     return {k: (split(v, idx) if isinstance(v, dict) else v[idx]) for k, v in node.items()}
 

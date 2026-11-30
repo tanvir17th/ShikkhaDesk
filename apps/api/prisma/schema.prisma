@@ -295,6 +295,8 @@ model User {
   passwordHash      String?    @map("password_hash") @db.VarChar(255)
   status            UserStatus @default(ACTIVE)
   passwordChangedAt DateTime?  @map("password_changed_at") @db.Timestamptz(3)
+  /// Set when an administrator chose the password: nothing else works until it is changed.
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
   failedLoginCount  Int        @default(0) @map("failed_login_count")
   lockedUntil       DateTime?  @map("locked_until") @db.Timestamptz(3)
   lastLoginAt       DateTime?  @map("last_login_at") @db.Timestamptz(3)
@@ -613,9 +615,11 @@ enum GradingVersionStatus {
 enum EmploymentStatus {
   ACTIVE
   ON_LEAVE
+  SUSPENDED
   RESIGNED
   TERMINATED
   RETIRED
+  ARCHIVED
 }
 
 enum EmploymentType {
@@ -972,6 +976,7 @@ model Employee {
   department Department?     @relation(fields: [tenantId, departmentId], references: [tenantId, id], onDelete: Restrict)
   campus     Campus          @relation(fields: [tenantId, campusId], references: [tenantId, id], onDelete: Restrict)
   teacher    TeacherProfile?
+  invitations PortalInvitation[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, employeeNo])
@@ -2195,6 +2200,7 @@ enum RoomType {
 enum InvitationKind {
   STUDENT
   GUARDIAN
+  EMPLOYEE
 }
 
 /// Single-use, time-limited link that binds a login to an existing Student or Guardian record.
@@ -2205,6 +2211,9 @@ model PortalInvitation {
   kind        InvitationKind
   studentId   String?        @map("student_id") @db.Uuid
   guardianId  String?        @map("guardian_id") @db.Uuid
+  /// EMPLOYEE invitations: the staff record and the (already authorised) role it will get.
+  employeeId  String?        @map("employee_id") @db.Uuid
+  roleKey     String?        @map("role_key") @db.VarChar(40)
   tokenHash   String         @unique @map("token_hash") @db.Char(64)
   sentTo      String?        @map("sent_to") @db.VarChar(80)
   expiresAt   DateTime       @map("expires_at") @db.Timestamptz(3)
@@ -2217,6 +2226,7 @@ model PortalInvitation {
   tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   student  Student?  @relation(fields: [tenantId, studentId], references: [tenantId, id], onDelete: Restrict)
   guardian Guardian? @relation(fields: [tenantId, guardianId], references: [tenantId, id], onDelete: Restrict)
+  employee Employee? @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@index([tenantId, studentId])

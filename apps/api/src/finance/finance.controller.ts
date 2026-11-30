@@ -10,6 +10,7 @@ import {
   initiateOnlinePaymentSchema,
   INVOICE_STATUS,
   manualInvoiceSchema,
+  patchOf,
   PAYMENT_METHOD,
   PAYMENT_STATUS,
   recordPaymentSchema,
@@ -36,7 +37,7 @@ const paymentListSchema = z.object({
   studentId: z.uuid().optional(), method: z.enum(PAYMENT_METHOD).optional(), status: z.enum(PAYMENT_STATUS).optional(),
   from: isoDate.optional(), to: isoDate.optional(), q: z.string().trim().max(60).optional(), ...paging,
 });
-const feeTypePatch = feeTypeSchema.pick({ name: true, nameBn: true, isActive: true }).partial();
+const feeTypePatch = patchOf(feeTypeSchema.pick({ name: true, nameBn: true, isActive: true }));
 
 /**
  * Institution → student fees (SRS 5.10). Entirely separate from ShikkhaDesk's own SaaS

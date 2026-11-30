@@ -13,6 +13,21 @@ export const optionalText = (max: number) =>
     .nullable()
     .transform((v) => (v ? v : null));
 
+/**
+ * Schema for a PATCH body. NEVER use `.partial()` for this: Zod 4 still fills in `.default()`
+ * values for absent keys, so `{ phone }` would also reset every defaulted column.
+ */
+export function patchOf<T extends z.ZodObject>(schema: T): ReturnType<T["partial"]> {
+  const shape = Object.fromEntries(
+    Object.entries(schema.shape).map(([k, f]) => {
+      let field = f as z.ZodType;
+      while (field instanceof z.ZodDefault || field instanceof z.ZodPrefault) field = field.unwrap() as z.ZodType;
+      return [k, field.optional()];
+    }),
+  );
+  return z.object(shape) as unknown as ReturnType<T["partial"]>;
+}
+
 export const codeSchema = z
   .string()
   .trim()

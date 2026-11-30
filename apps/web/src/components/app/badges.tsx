@@ -7,7 +7,7 @@ type Variant = "success" | "info" | "warning" | "destructive" | "muted" | "secon
 
 const STUDENT: Record<string, Variant> = { APPLICANT: "info", ACTIVE: "success", TRANSFERRED: "warning", GRADUATED: "secondary", WITHDRAWN: "destructive", ARCHIVED: "muted" };
 const ENROLLMENT: Record<string, Variant> = { ACTIVE: "success", PROMOTED: "secondary", REPEATED: "warning", COMPLETED: "secondary", TRANSFERRED_OUT: "warning", WITHDRAWN: "destructive" };
-const STAFF: Record<string, Variant> = { ACTIVE: "success", ON_LEAVE: "info", RESIGNED: "muted", TERMINATED: "destructive", RETIRED: "muted" };
+const STAFF: Record<string, Variant> = { ACTIVE: "success", ON_LEAVE: "info", RESIGNED: "muted", SUSPENDED: "warning", TERMINATED: "destructive", RETIRED: "muted", ARCHIVED: "muted" };
 const GRADING: Record<string, Variant> = { DRAFT: "warning", PUBLISHED: "success", RETIRED: "muted" };
 
 export function StudentStatusBadge({ status }: { status: string }) {

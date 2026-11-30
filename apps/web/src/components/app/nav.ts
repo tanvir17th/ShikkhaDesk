@@ -8,6 +8,7 @@ export interface AppNavItem {
     | "nav.dashboard" | "nav.collect" | "nav.invoices" | "nav.payments" | "nav.concessions" | "nav.feeSetup" | "nav.reports"
     | "nav.admissions" | "nav.timetable" | "nav.timetableSetup" | "nav.notices"
     | "nav.portalHome" | "nav.portalTimetable" | "nav.portalAttendance" | "nav.portalResults" | "nav.portalFees" | "nav.portalNotices"
+    | "nav.myDashboard" | "nav.myStudents" | "nav.classRoutine" | "nav.examsMarks"
     | "nav.platformDashboard" | "nav.platformTenants" | "nav.platformPlans" | "nav.platformSubscriptions" | "nav.platformSupport" | "nav.platformAudit";
   href: string;
   icon: LucideIcon;
@@ -15,7 +16,7 @@ export interface AppNavItem {
   permission: Permission | Permission[];
 }
 export interface AppNavGroup {
-  key: "group.people" | "group.academic" | "group.admin" | "nav.assessment" | "group.overview" | "group.finance" | "group.portal" | "group.platform" | "group.platformBilling";
+  key: "group.people" | "group.academic" | "group.admin" | "nav.assessment" | "group.overview" | "group.finance" | "group.portal" | "group.teaching" | "group.platform" | "group.platformBilling";
   items: AppNavItem[];
 }
 
@@ -85,6 +86,22 @@ export const APP_NAV: AppNavGroup[] = [
   {
     key: "group.admin",
     items: [{ key: "nav.institution", href: "/settings/institution", icon: Building2, permission: "institution.read" }],
+  },
+];
+
+/** Teacher workspace: what a pure teacher needs, nothing administrative. */
+export const TEACHER_NAV: AppNavGroup[] = [
+  {
+    key: "group.teaching",
+    items: [
+      { key: "nav.myDashboard", href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.read" },
+      { key: "nav.myStudents", href: "/students", icon: GraduationCap, permission: "student.read" },
+      { key: "nav.classRoutine", href: "/timetable", icon: CalendarClock, permission: "timetable.read" },
+      { key: "nav.takeAttendance", href: "/attendance", icon: ClipboardCheck, permission: "attendance.read" },
+      { key: "nav.attendanceSummary", href: "/attendance/summary", icon: BarChart3, permission: "attendance.read" },
+      { key: "nav.examsMarks", href: "/exams", icon: NotebookPen, permission: "exam.read" },
+      { key: "nav.notices", href: "/notices", icon: Megaphone, permission: "dashboard.read" },
+    ],
   },
 ];
 

@@ -2,7 +2,7 @@
 
 import { Suspense, useState, type ReactNode } from "react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
-import { Check, ChevronsUpDown, LogOut, Menu, Shield, ShieldCheck } from "lucide-react";
+import { Check, ChevronsUpDown, KeyRound, LogOut, Menu, Shield, ShieldCheck } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { LogoMark, Wordmark } from "@/components/brand/logo";
 import { LangToggle, ThemeSwitcher } from "@/components/shell/controls";
@@ -23,7 +23,7 @@ import { fileUrl } from "@/lib/client/upload";
 import { api } from "@/lib/client/api";
 import { useInstitutionId, useSession } from "@/lib/client/session";
 import { cn } from "@/lib/utils";
-import { APP_NAV, PLATFORM_NAV, allowed, homeFor, isPlatformUser } from "./nav";
+import { APP_NAV, PLATFORM_NAV, TEACHER_NAV, allowed, homeFor, isPlatformUser } from "./nav";
 import { NotificationBell } from "./notification-bell";
 import { PortalTabs } from "./portal-tabs";
 
@@ -33,7 +33,7 @@ export function AppShell({ children, area = "tenant" }: { children: ReactNode; a
   const perms = new Set(me?.permissions ?? []);
   // Each href once (portal users and staff both get "Notices").
   const seen = new Set<string>();
-  const groups = (area === "platform" ? PLATFORM_NAV : APP_NAV).map((g) => ({ ...g, items: g.items.filter((i) => allowed(perms, i.permission) && !seen.has(i.href) && seen.add(i.href)) })).filter((g) => g.items.length);
+  const groups = (area === "platform" ? PLATFORM_NAV : me?.teaching.only && !perms.has("portal.guardian") && !perms.has("finance.read") ? TEACHER_NAV : APP_NAV).map((g) => ({ ...g, items: g.items.filter((i) => allowed(perms, i.permission) && !seen.has(i.href) && seen.add(i.href)) })).filter((g) => g.items.length);
   const portalUser = area === "tenant" && (perms.has("portal.self") || perms.has("portal.guardian"));
   const [open, setOpen] = useState(false);
 
@@ -263,6 +263,7 @@ function UserMenu({ name }: { name?: string }) {
       <DropdownMenuContent align="end" className="w-52">
         <DropdownMenuLabel className="truncate">{name}</DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => router.push("/change-password")}><KeyRound className="size-4" /> {t("auth.changePassword")}</DropdownMenuItem>
         <DropdownMenuItem
           onSelect={async () => {
             await fetch("/api/session/logout", { method: "POST" });

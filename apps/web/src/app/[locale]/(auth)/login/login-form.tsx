@@ -38,11 +38,12 @@ export function LoginForm() {
         return;
       }
       const s = body as Omit<SessionResponse, "accessToken" | "refreshToken">;
+      const me = await fetch("/api/bff/auth/me").then((r) => r.json());
+      if (me.mustChangePassword) return router.replace("/change-password");
       const next = params.get("next");
       // Platform staff with no school workspace go straight to the SaaS console.
       if (!s.activeTenantId) return router.replace(s.platformRoles.length && !s.memberships.length ? "/platform" : "/select-tenant");
       if (next && /^\/(bn|en)\//.test(next)) return window.location.assign(next);
-      const me = await fetch("/api/bff/auth/me").then((r) => r.json());
       router.replace(homeFor(new Set(me.permissions)));
     } finally {
       setPending(false);
@@ -81,7 +82,7 @@ export function LoginForm() {
                 {error}
               </p>
             )}
-            <Field id="identifier" label={t("identifier")} error={form.errors.identifier}>
+            <Field id="identifier" label={t("loginIdentifier")} hint={t("identifierHint")} error={form.errors.identifier}>
               <Input
                 id="identifier"
                 name="identifier"

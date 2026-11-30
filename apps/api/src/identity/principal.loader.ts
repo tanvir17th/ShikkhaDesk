@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { isPermission, PLATFORM_ROLE_PERMISSIONS, type Permission, type PlatformRoleKey } from "@shikkhadesk/shared";
 import { AppException } from "../common/app-exception.js";
+import { toDate, todayIso } from "../common/dates.js";
 import { CONTROL_DB } from "../database/tokens.js";
 import type { ControlPrismaClient } from "../database/prisma.factory.js";
 import type { Principal } from "../authz/principal.js";
@@ -21,7 +22,7 @@ export class PrincipalLoader {
     const [user, session] = await Promise.all([
       this.db.user.findUnique({
         where: { id: claims.sub },
-        select: { status: true, platformRoles: { where: { revokedAt: null }, select: { role: true } } },
+        select: { status: true, mustChangePassword: true, platformRoles: { where: { revokedAt: null }, select: { role: true } } },
       }),
       this.db.refreshToken.findFirst({
         where: { familyId: claims.sid, userId: claims.sub, revokedAt: null, expiresAt: { gt: now } },
@@ -40,7 +41,7 @@ export class PrincipalLoader {
       if (session.activeTenantId !== claims.tid) throw new AppException("TOKEN_REVOKED", "Your active tenant changed. Please refresh your session.");
       tenant = await this.tenantGrants(claims.tid, claims.sub);
     }
-    return { userId: claims.sub, sessionId: claims.sid, platformRoles, platformPermissions, tenant };
+    return { userId: claims.sub, sessionId: claims.sid, mustChangePassword: user.mustChangePassword, platformRoles, platformPermissions, tenant };
   }
 
   /**
@@ -74,9 +75,18 @@ export class PrincipalLoader {
     if (!m || m.status !== "ACTIVE" || BLOCKED_TENANT_STATUS.has(m.tenant.status)) {
       throw new AppException("MEMBERSHIP_INACTIVE", "You no longer have access to this institution.");
     }
+    const teaching = m.roles.some((g) => g.role.key === "TEACHER")
+      ? (
+          await this.db.teacherAssignment.findMany({
+            where: { tenantId, effectiveFrom: { lte: toDate(todayIso()) }, OR: [{ effectiveTo: null }, { effectiveTo: { gte: toDate(todayIso()) } }], teacher: { isActive: true, employee: { userId, status: "ACTIVE" } } },
+            select: { sectionId: true, subjectId: true, role: true },
+          })
+        ).map((t) => ({ sectionId: t.sectionId, subjectId: t.subjectId, role: t.role }))
+      : undefined;
     return {
       tenantId,
       membershipId: m.id,
+      teaching,
       grants: m.roles.map((g) => ({
         roleKey: g.role.key,
         scopeType: g.scopeType,

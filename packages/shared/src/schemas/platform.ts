@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { SAAS_INVOICE_STATUS, SUBSCRIPTION_STATUS, TENANT_STATUS, type TenantStatus } from "../enums.ts";
-import { isoDate } from "./common.ts";
+import { isoDate, patchOf } from "./common.ts";
 import { entitlementsSchema } from "./tenancy.ts";
 
 /**
@@ -47,7 +47,7 @@ export const planSchema = z.object({
   isActive: z.boolean().default(true),
 });
 export type PlanInput = z.infer<typeof planSchema>;
-export const planUpdateSchema = planSchema.omit({ code: true }).partial().refine((v) => Object.keys(v).length > 0, "Nothing to update");
+export const planUpdateSchema = patchOf(planSchema.omit({ code: true })).refine((v) => Object.keys(v).length > 0, "Nothing to update");
 
 // ── Subscriptions (FR-012, FR-013, FR-015) ───────────────────────────────────────
 export const subscriptionUpdateSchema = z

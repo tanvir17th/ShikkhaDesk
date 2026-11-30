@@ -65,7 +65,7 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
             <TabsTrigger value="guardians">{t("guardians")}</TabsTrigger>
             <TabsTrigger value="enrollments">{t("enrollmentHistory")}</TabsTrigger>
             <TabsTrigger value="history">{t("statusHistory")}</TabsTrigger>
-            <TabsTrigger value="portal">{ti("tab")}</TabsTrigger>
+            {s.canManage && <TabsTrigger value="portal">{ti("tab")}</TabsTrigger>}
             <TabsTrigger value="results">{tt("results")} · {tt("attendance")}</TabsTrigger>
           </TabsList>
           <TabsContent value="overview" className="mt-4 grid gap-4 lg:grid-cols-2">

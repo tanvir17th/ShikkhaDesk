@@ -14,7 +14,7 @@ import type { Principal } from "../authz/principal.js";
 import { assertCan, institutionCampusFilter } from "../authz/scope.js";
 import { AppException } from "../common/app-exception.js";
 import { formatEmployeeNo, nextNumber } from "../common/counters.js";
-import { toDate } from "../common/dates.js";
+import { toDate, todayIso } from "../common/dates.js";
 import { serialize } from "../common/serialize.js";
 import type { AppTx } from "../database/prisma.factory.js";
 import { TenantDb } from "../database/tenant-db.service.js";
@@ -142,10 +142,21 @@ export class StaffController {
     return this.db.run(async (tx) => {
       const e = await this.loadEmployee(tx, p, employeeId, "staff.manage");
       const { isTeacher, qualification, specialization, joinDate, ...rest } = body;
-      if (rest.campusId && rest.campusId !== e.campusId) {
+      let institutionId = e.campus.institutionId;
+      const moving = !!rest.campusId && rest.campusId !== e.campusId;
+      if (moving) {
         const target = await tx.campus.findUnique({ where: { id: rest.campusId } });
         if (!target) throw new AppException("VALIDATION_FAILED", "Campus not found.");
         assertCan(p, "staff.manage", { institutionId: target.institutionId, campusId: target.id });
+        if (target.institutionId !== institutionId && (await tx.teacherAssignment.count({ where: { teacher: { employeeId }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: toDate(todayIso()) } }] } }))) {
+          throw new AppException("CONFLICT", "End this teacher’s current assignments before moving them to another institution.");
+        }
+        institutionId = target.institutionId;
+      }
+      const departmentId = rest.departmentId === undefined ? e.departmentId : rest.departmentId;
+      if (departmentId && (rest.departmentId !== undefined || moving)) {
+        const d = await tx.department.findUnique({ where: { id: departmentId } });
+        if (!d || d.institutionId !== institutionId) throw new AppException("VALIDATION_FAILED", "Department belongs to a different institution.", [{ path: "departmentId", message: "Choose a department of this institution" }]);
       }
       const updated = await tx.employee.update({ where: { id: employeeId }, data: { ...rest, ...(joinDate ? { joinDate: toDate(joinDate) } : {}) } });
       const profile = await tx.teacherProfile.findUnique({ where: { tenantId_employeeId: { tenantId: e.tenantId, employeeId } } });
@@ -155,11 +166,11 @@ export class StaffController {
       } else if (isTeacher === false && profile) {
         await tx.teacherProfile.update({ where: { id: profile.id }, data: { isActive: false } });
       }
-      // Leaving employment ends every open teaching assignment.
-      if (rest.status && rest.status !== "ACTIVE" && rest.status !== "ON_LEAVE" && profile) {
-        await tx.teacherAssignment.updateMany({ where: { teacherId: profile.id, effectiveTo: null }, data: { effectiveTo: new Date() } });
+      // The TEACHER grant follows the campus; broader roles are changed deliberately by an admin.
+      if (moving && e.userId) {
+        await tx.membershipRole.updateMany({ where: { membership: { userId: e.userId }, role: { key: "TEACHER" }, scopeType: "CAMPUS", campusId: e.campusId }, data: { campusId: rest.campusId, institutionId } });
       }
-      await this.audit.inTenant(tx, { tenantId: e.tenantId, action: "staff.updated", targetType: "employee", targetId: employeeId, metadata: { fields: Object.keys(body) } });
+      await this.audit.inTenant(tx, { tenantId: e.tenantId, action: "staff.updated", targetType: "employee", targetId: employeeId, metadata: { fields: Object.keys(body), ...(moving ? { campus: { from: e.campusId, to: rest.campusId } } : {}) } });
       return serialize(updated);
     });
   }

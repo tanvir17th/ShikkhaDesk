@@ -20,8 +20,13 @@ export const passwordSchema = z
   .min(10, "Use at least 10 characters")
   .max(128, "Use at most 128 characters");
 
+/** Staff may sign in with EMPLOYEE-ID@school-subdomain. No dot after the @, so never an e-mail. */
+export const EMPLOYEE_LOGIN = /^([A-Z0-9-]{2,20})@([a-z0-9-]{3,32})$/;
+const employeeLogin = z.string().trim().max(60).transform((v) => { const [no = "", slug = ""] = v.split("@"); return `${no.toUpperCase()}@${slug.toLowerCase()}`; }).pipe(z.string().regex(EMPLOYEE_LOGIN));
+export const changePasswordSchema = z.object({ currentPassword: z.string().min(1).max(128), newPassword: passwordSchema });
+
 export const loginSchema = z.object({
-  identifier: identifierSchema,
+  identifier: z.union([employeeLogin, identifierSchema], { error: "Enter your email, mobile number or employee ID (EMP-00012@school)" }),
   password: z.string().min(1).max(128),
   /** Optional: tenant resolved from the subdomain. Verified against membership — never trusted. */
   tenantSlug: z.string().trim().toLowerCase().max(63).optional(),

@@ -67,5 +67,5 @@ export class PublicInvitationsController {
   }
 }
 
-@Module({ imports: [IdentityModule, CommunicationModule], controllers: [InvitationsController, PublicInvitationsController], providers: [InvitationsService] })
+@Module({ imports: [IdentityModule, CommunicationModule], controllers: [InvitationsController, PublicInvitationsController], providers: [InvitationsService], exports: [InvitationsService] })
 export class InvitationsModule {}

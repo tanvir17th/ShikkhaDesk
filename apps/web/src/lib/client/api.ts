@@ -42,6 +42,11 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign(`/${locale}/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     }
+    // The API refuses everything until an administrator-set password is replaced.
+    if (e?.code === "PASSWORD_CHANGE_REQUIRED" && typeof window !== "undefined" && !window.location.pathname.endsWith("/change-password")) {
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign(`/${window.location.pathname.split("/")[1] || "bn"}/change-password`);
+    }
     throw new ApiError(res.status, e?.code ?? "INTERNAL", e?.message ?? "Something went wrong.", e?.details, e?.correlationId);
   }
   return body as T;

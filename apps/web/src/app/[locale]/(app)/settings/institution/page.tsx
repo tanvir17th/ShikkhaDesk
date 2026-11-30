@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, Loader2, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { campusSchema, departmentSchema, INSTITUTION_TYPE, institutionProfileSchema, type TenantSettings } from "@shikkhadesk/shared";
+import { campusSchema, departmentSchema, INSTITUTION_TYPE, institutionProfileSchema, patchOf, type TenantSettings } from "@shikkhadesk/shared";
 import { ErrorBlock, Field, LoadingBlock, PageBody, PageHeader, Section, toastError } from "@/components/app/page";
 import { FormDialog } from "@/components/app/simple-dialog";
 import { LogoMark } from "@/components/brand/logo";
@@ -99,7 +99,7 @@ function ProfileForm({ inst }: { inst: InstitutionDetail }) {
   const can = useCan();
   const qc = useQueryClient();
   const readOnly = !can("institution.manage");
-  const schema = institutionProfileSchema.partial();
+  const schema = patchOf(institutionProfileSchema);
   const form = useZodForm(schema, {
     name: inst.name, nameBn: inst.nameBn, type: inst.type as "SCHOOL", eiin: inst.eiin, phone: inst.phone, email: inst.email,
     website: inst.website, addressLine: inst.addressLine, district: inst.district, timezone: inst.timezone,

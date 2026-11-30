@@ -15,6 +15,8 @@ export interface ScopedGrant {
 export interface Principal {
   userId: string;
   sessionId: string;
+  /** An administrator set this password: only changing it (and signing out) is allowed. */
+  mustChangePassword?: boolean;
   platformRoles: readonly PlatformRoleKey[];
   platformPermissions: ReadonlySet<Permission>;
   /** Present only after an explicit, membership-verified tenant selection (FR-006). */
@@ -22,10 +24,21 @@ export interface Principal {
     tenantId: string;
     membershipId: string;
     grants: readonly ScopedGrant[];
+    /** Current teaching assignments (loaded only for TEACHER grants). Absent = teaches nothing. */
+    teaching?: readonly TeachingAssignmentRef[];
   } | null;
+}
+
+export interface TeachingAssignmentRef {
+  sectionId: string;
+  /** null for a class teacher (all subjects of the section). */
+  subjectId: string | null;
+  role: "CLASS_TEACHER" | "SUBJECT_TEACHER";
 }
 
 export interface ResourceScope {
   institutionId?: string | null;
   campusId?: string | null;
+  /** Required for student-data permissions held through an assignment-bound role (TEACHER). */
+  sectionId?: string | null;
 }

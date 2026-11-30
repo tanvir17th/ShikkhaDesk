@@ -20,42 +20,41 @@ export class MembershipAdminService {
     private readonly notifications: NotificationPort,
   ) {}
 
+  /** Validates one role grant (known role, allowed scope, no privilege escalation) → row data. */
+  async resolveGrant(principal: Principal, a: { roleKey: string; scopeType: "TENANT" | "INSTITUTION" | "CAMPUS"; institutionId?: string | null; campusId?: string | null }) {
+    const tenantId = principal.tenant!.tenantId;
+    const role = await this.db.role.findFirst({ where: { tenantId, key: a.roleKey }, select: { id: true, permissions: { select: { permissionKey: true } } } });
+    if (!role) throw new AppException("VALIDATION_FAILED", `Unknown role ${a.roleKey}.`);
+    if (!TENANT_ROLE_TEMPLATES[a.roleKey as TenantRoleKey].allowedScopes.includes(a.scopeType)) {
+      throw new AppException("VALIDATION_FAILED", `${a.roleKey} cannot be granted at ${a.scopeType} scope.`);
+    }
+    let target: ResourceScope = {};
+    let institutionId: string | null = null;
+    let campusId: string | null = null;
+    if (a.scopeType === "INSTITUTION") {
+      const inst = a.institutionId && (await this.db.institution.findFirst({ where: { id: a.institutionId, tenantId }, select: { id: true } }));
+      if (!inst) throw new AppException("VALIDATION_FAILED", "Institution not found in this tenant.");
+      institutionId = inst.id;
+      target = { institutionId };
+    } else if (a.scopeType === "CAMPUS") {
+      const campus = a.campusId && (await this.db.campus.findFirst({ where: { id: a.campusId, tenantId }, select: { id: true, institutionId: true } }));
+      if (!campus) throw new AppException("VALIDATION_FAILED", "Campus not found in this tenant.");
+      campusId = campus.id;
+      institutionId = campus.institutionId;
+      target = { campusId, institutionId };
+    }
+    const perms = role.permissions.map((p) => p.permissionKey).filter(isPermission);
+    if (!canDelegate(principal, perms, a.scopeType === "TENANT" ? {} : target) || (a.scopeType === "TENANT" && !principal.tenant!.grants.some((g) => g.scopeType === "TENANT"))) {
+      throw new AppException("FORBIDDEN", `You can’t grant ${a.roleKey} at this scope.`);
+    }
+    return { roleId: role.id, scopeType: a.scopeType, institutionId, campusId };
+  }
+
   /** FR-003: invite a person, with privilege-escalation checks on every role granted. */
   async invite(principal: Principal, input: InviteMemberInput) {
     const tenantId = principal.tenant!.tenantId;
-    const roles = await this.db.role.findMany({
-      where: { tenantId, key: { in: input.roles.map((r) => r.roleKey) } },
-      select: { id: true, key: true, permissions: { select: { permissionKey: true } } },
-    });
-    const grants: { roleId: string; scopeType: "TENANT" | "INSTITUTION" | "CAMPUS"; institutionId: string | null; campusId: string | null }[] = [];
-
-    for (const a of input.roles) {
-      const role = roles.find((r) => r.key === a.roleKey);
-      if (!role) throw new AppException("VALIDATION_FAILED", `Unknown role ${a.roleKey}.`);
-      if (!TENANT_ROLE_TEMPLATES[a.roleKey as TenantRoleKey].allowedScopes.includes(a.scopeType)) {
-        throw new AppException("VALIDATION_FAILED", `${a.roleKey} cannot be granted at ${a.scopeType} scope.`);
-      }
-      let target: ResourceScope = {};
-      let institutionId: string | null = null;
-      let campusId: string | null = null;
-      if (a.scopeType === "INSTITUTION") {
-        const inst = a.institutionId && (await this.db.institution.findFirst({ where: { id: a.institutionId, tenantId }, select: { id: true } }));
-        if (!inst) throw new AppException("VALIDATION_FAILED", "Institution not found in this tenant.");
-        institutionId = inst.id;
-        target = { institutionId };
-      } else if (a.scopeType === "CAMPUS") {
-        const campus = a.campusId && (await this.db.campus.findFirst({ where: { id: a.campusId, tenantId }, select: { id: true, institutionId: true } }));
-        if (!campus) throw new AppException("VALIDATION_FAILED", "Campus not found in this tenant.");
-        campusId = campus.id;
-        institutionId = campus.institutionId;
-        target = { campusId, institutionId };
-      }
-      const perms = role.permissions.map((p) => p.permissionKey).filter(isPermission);
-      if (!canDelegate(principal, perms, a.scopeType === "TENANT" ? {} : target) || (a.scopeType === "TENANT" && !principal.tenant!.grants.some((g) => g.scopeType === "TENANT"))) {
-        throw new AppException("FORBIDDEN", `You can’t grant ${a.roleKey} at this scope.`);
-      }
-      grants.push({ roleId: role.id, scopeType: a.scopeType, institutionId, campusId });
-    }
+    const grants: Awaited<ReturnType<MembershipAdminService["resolveGrant"]>>[] = [];
+    for (const a of input.roles) grants.push(await this.resolveGrant(principal, a));
 
     const where = input.identifier.includes("@") ? { email: input.identifier } : { phone: input.identifier };
     const result = await this.db.$transaction(async (tx) => {

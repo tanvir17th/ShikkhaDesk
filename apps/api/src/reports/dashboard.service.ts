@@ -32,6 +32,7 @@ export class DashboardService {
           finance: can(p, "finance.read") ? await this.finance(tx, p, today) : null,
           attendance: can(p, "attendance.read") ? await this.attendance(tx, p, today) : null,
           enrollment: can(p, "student.read") ? await this.enrollment(tx, p, today) : null,
+          teaching: p.tenant?.teaching?.length ? await this.teaching(tx, p, today) : null,
           approvals: can(p, "concession.approve")
             ? { pendingConcessions: await tx.concession.count({ where: { status: "PENDING", requestedById: { not: p.userId }, invoiceItem: { invoice: invoiceScopeWhere(p, "concession.approve") } } }) }
             : null,
@@ -112,6 +113,34 @@ export class DashboardService {
     });
     const sectionsToday = new Set(sessions.filter((s) => fromDate(s.date) === today).map((s) => s.sectionId)).size;
     return { scope: supervisor ? "institution" : "my-sections", today: series.at(-1)!, sectionsSubmittedToday: sectionsToday, series };
+  }
+
+  /** FR-046 / FR-047: my classes and today's periods with their attendance state. */
+  private async teaching(tx: AppTx, p: Principal, today: string) {
+    const mine = p.tenant!.teaching!;
+    const ids = [...new Set(mine.map((t) => t.sectionId))];
+    const sections = await tx.section.findMany({
+      where: { id: { in: ids } },
+      orderBy: [{ class: { sortOrder: "asc" } }, { name: "asc" }],
+      select: { id: true, name: true, class: { select: { name: true, nameBn: true } }, _count: { select: { enrollments: { where: { status: "ACTIVE" } } } } },
+    });
+    const subjects = new Map((await tx.subject.findMany({ where: { id: { in: mine.flatMap((t) => t.subjectId ?? []) } }, select: { id: true, name: true, nameBn: true } })).map((s) => [s.id, s]));
+    const daily = await tx.attendanceSession.findMany({ where: { sectionId: { in: ids }, date: toDate(today), subjectId: null }, select: { sectionId: true, status: true } });
+    const entries = await tx.timetableEntry.findMany({
+      where: { teacher: { employee: { userId: p.userId } }, academicYear: { isCurrent: true }, dayOfWeek: toDate(today).getUTCDay() },
+      orderBy: { period: "asc" },
+      select: { period: true, sectionId: true, subject: { select: { id: true, name: true, nameBn: true } }, room: { select: { code: true } }, section: { select: { name: true, class: { select: { name: true, nameBn: true, institutionId: true } } } } },
+    });
+    const times = new Map((await tx.period.findMany({ where: { institutionId: { in: entries.map((e) => e.section.class.institutionId) } } })).map((x) => [`${x.institutionId}:${x.number}`, x]));
+    return {
+      classes: sections.map((s) => ({
+        sectionId: s.id, name: s.name, class: s.class, students: s._count.enrollments,
+        classTeacher: mine.some((t) => t.sectionId === s.id && t.role === "CLASS_TEACHER"),
+        subjects: mine.filter((t) => t.sectionId === s.id && t.subjectId).map((t) => subjects.get(t.subjectId!)).filter((x) => !!x),
+        attendance: daily.find((d) => d.sectionId === s.id)?.status ?? null,
+      })),
+      today: entries.map((e) => { const x = times.get(`${e.section.class.institutionId}:${e.period}`); return { ...e, startTime: x?.startTime ?? null, endTime: x?.endTime ?? null }; }),
+    };
   }
 
   private async enrollment(tx: AppTx, p: Principal, today: string) {

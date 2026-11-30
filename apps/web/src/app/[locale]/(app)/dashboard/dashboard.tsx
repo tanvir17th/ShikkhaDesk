@@ -29,6 +29,10 @@ interface DashboardData {
     series: { date: string; rate: number | null }[];
   } | null;
   enrollment: { active: number; admittedThisMonth: number; byClass: { classId: string; name: string; nameBn: string | null; count: number }[] } | null;
+  teaching: {
+    classes: { sectionId: string; name: string; class: { name: string; nameBn: string | null }; students: number; classTeacher: boolean; subjects: { id: string; name: string; nameBn: string | null }[]; attendance: "DRAFT" | "SUBMITTED" | null }[];
+    today: { period: number; sectionId: string; startTime: string | null; endTime: string | null; subject: { id: string; name: string; nameBn: string | null }; room: { code: string } | null; section: { name: string; class: { name: string; nameBn: string | null } } }[];
+  } | null;
   approvals: { pendingConcessions: number } | null;
 }
 
@@ -69,6 +73,9 @@ export function Dashboard() {
                 </Button>
               </div>
             )}
+
+            {me?.teaching.only && !d.teaching && <p role="status" className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">{t("noTeaching")}</p>}
+            {d.teaching && <Teaching data={d.teaching} today={d.today} />}
 
             {d.finance && (
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -152,6 +159,44 @@ export function Dashboard() {
         )}
       </PageBody>
     </>
+  );
+}
+
+/** Teacher's day: my classes (roll-call state) and today's periods, one tap from attendance. */
+function Teaching({ data, today }: { data: NonNullable<DashboardData["teaching"]>; today: string }) {
+  const t = useTranslations("dashboard");
+  const bn = useLocale() === "bn";
+  const n = (x: { name: string; nameBn: string | null }) => (bn && x.nameBn ? x.nameBn : x.name);
+  return (
+    <div className="grid gap-3 lg:grid-cols-2">
+      <Card title={t("myClasses")}>
+        <ul className="divide-y">
+          {data.classes.map((c) => (
+            <li key={c.sectionId} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+              <span className="min-w-0 flex-1">
+                <Link href={`/students?section=${c.sectionId}`} className="font-medium hover:underline">{n(c.class)} · {c.name}</Link>
+                <span className="block text-xs text-muted-foreground">{[c.classTeacher && t("classTeacher"), ...c.subjects.map(n), t("studentCount", { count: c.students })].filter(Boolean).join(" · ")}</span>
+              </span>
+              <span className="text-xs text-muted-foreground">{t(`roll.${c.attendance ?? "NONE"}`)}</span>
+              <Button asChild size="sm" variant="outline"><Link href={`/attendance?section=${c.sectionId}`}>{t("attendanceAction")}</Link></Button>
+            </li>
+          ))}
+        </ul>
+      </Card>
+      <Card title={t("todayPeriods")}>
+        {!data.today.length ? <p className="text-sm text-muted-foreground">{t("noPeriodsToday")}</p> : (
+          <ul className="divide-y">
+            {data.today.map((e) => (
+              <li key={`${e.period}-${e.sectionId}`} className="flex items-center gap-3 py-2 text-sm">
+                <span className="num w-24 text-xs text-muted-foreground">{e.startTime ? `${e.startTime}–${e.endTime}` : `P${e.period}`}</span>
+                <Link className="min-w-0 flex-1 hover:underline" href={`/attendance?section=${e.sectionId}&date=${today}&mode=period&subject=${e.subject.id}&period=${e.period}`}>{n(e.subject)} · {n(e.section.class)} {e.section.name}</Link>
+                {e.room && <span className="font-mono text-xs text-muted-foreground">{e.room.code}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
   );
 }
 

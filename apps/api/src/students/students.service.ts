@@ -215,7 +215,7 @@ export class StudentsService {
               guardian: {
                 include: {
                   // Siblings: other students linked to the same guardian (FR-030).
-                  students: { where: { studentId: { not: studentId } }, select: { student: { select: { id: true, fullName: true, studentNo: true, status: true } } } },
+                  students: { where: { studentId: { not: studentId }, student: studentScopeWhere(p, "student.read") }, select: { student: { select: { id: true, fullName: true, studentNo: true, status: true } } } },
                 },
               },
             },

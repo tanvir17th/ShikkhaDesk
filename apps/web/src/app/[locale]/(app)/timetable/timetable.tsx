@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api, ApiError, qs } from "@/lib/client/api";
 import { localName, useClasses, useYears } from "@/lib/client/refs";
-import { useCan } from "@/lib/client/session";
+import { useCan, useSession } from "@/lib/client/session";
 import { useUrlState } from "@/lib/client/url-state";
 
 interface Routine {
@@ -35,7 +35,9 @@ export function Timetable() {
   const classes = useClasses();
   const url = useUrlState({ section: "", view: "" });
   const yearId = years.data?.find((y) => y.isCurrent)?.id ?? "";
-  const sections = classes.data?.flatMap((c) => c.sections.filter((s) => s.isActive).map((s) => ({ id: s.id, label: `${localName(lang, c)} · ${s.name}${s.campus ? ` (${s.campus.name})` : ""}` }))) ?? [];
+  const { me } = useSession();
+  const mine = me?.teaching.only ? new Set(me.teaching.assignments.map((a) => a.sectionId)) : null;
+  const sections = classes.data?.flatMap((c) => c.sections.filter((s) => s.isActive && (!mine || mine.has(s.id))).map((s) => ({ id: s.id, label: `${localName(lang, c)} · ${s.name}${s.campus ? ` (${s.campus.name})` : ""}` }))) ?? [];
   const view = url.get("view") || (can("timetable.manage") ? "section" : "mine");
   const sectionId = url.get("section");
 
@@ -46,8 +48,8 @@ export function Timetable() {
         actions={
           <Tabs value={view} onValueChange={(v) => url.set({ view: v })}>
             <TabsList>
-              <TabsTrigger value="section">{t("section")}</TabsTrigger>
               <TabsTrigger value="mine">{t("mine")}</TabsTrigger>
+              <TabsTrigger value="section">{t("section")}</TabsTrigger>
             </TabsList>
           </Tabs>
         }

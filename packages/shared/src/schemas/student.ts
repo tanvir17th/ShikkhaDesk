@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { bdMobileSchema, isoDate, optionalText, trimmed } from "./common.ts";
+import { bdMobileSchema, isoDate, optionalText, trimmed, patchOf } from "./common.ts";
 
 /** FR-028 */
 export const STUDENT_STATUS = ["APPLICANT", "ACTIVE", "TRANSFERRED", "GRADUATED", "WITHDRAWN", "ARCHIVED"] as const;
@@ -31,7 +31,7 @@ export const guardianSchema = z.object({
   nid: optionalText(17).refine((v) => !v || /^(\d{10}|\d{13}|\d{17})$/.test(v), "NID has 10, 13 or 17 digits"),
   address: optionalText(300),
 });
-export const guardianUpdateSchema = guardianSchema.partial();
+export const guardianUpdateSchema = patchOf(guardianSchema);
 
 export const guardianLinkSchema = z
   .object({
@@ -82,7 +82,7 @@ export const createStudentSchema = studentProfileSchema.extend({
 }).refine((v) => v.status !== "ACTIVE" || !!v.enrollment, { path: ["enrollment"], message: "Active students need a class and section" });
 export type CreateStudentInput = z.infer<typeof createStudentSchema>;
 
-export const updateStudentSchema = studentProfileSchema.partial().extend({
+export const updateStudentSchema = patchOf(studentProfileSchema).extend({
   emergencyContacts: z.array(emergencyContactSchema).max(3).optional(),
 });
 

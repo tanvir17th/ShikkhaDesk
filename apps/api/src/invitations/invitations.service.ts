@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import type { AcceptInvitationInput } from "@shikkhadesk/shared";
+import { EMPLOYMENT_BLOCKS_LOGIN, STAFF_LOGIN_ROLES, type AcceptInvitationInput, type StaffLoginRole } from "@shikkhadesk/shared";
 import { AuditService } from "../audit/audit.service.js";
+import { can } from "../authz/access-policy.js";
 import type { Principal } from "../authz/principal.js";
 import { AppException } from "../common/app-exception.js";
 import { serialize } from "../common/serialize.js";
@@ -121,6 +122,36 @@ export class InvitationsService {
     return { id: out.inv.id, kind: out.inv.kind, url, code: token, expiresAt: out.inv.expiresAt.toISOString(), emailed };
   }
 
+  /** FR-039: staff invitation. Scope + role delegation are checked by the caller (staff accounts). */
+  async createForEmployee(p: Principal, e: { id: string; tenantId: string; fullName: string; email: string | null; roleKey: string }, opts: { sendEmail: boolean; expiresInDays: number }) {
+    const token = randomBytes(32).toString("base64url");
+    const sendTo = opts.sendEmail ? e.email : null;
+    const inv = await this.db.run(async (tx) => {
+      const now = new Date();
+      await tx.portalInvitation.updateMany({ where: { employeeId: e.id, usedAt: null, revokedAt: null }, data: { revokedAt: now } });
+      const row = await tx.portalInvitation.create({
+        data: { tenantId: e.tenantId, kind: "EMPLOYEE", employeeId: e.id, roleKey: e.roleKey, tokenHash: sha256(token), sentTo: sendTo ? maskDestination(sendTo) : null, expiresAt: new Date(now.getTime() + opts.expiresInDays * 86_400_000), createdById: p.userId },
+      });
+      await this.audit.inTenant(tx, { tenantId: e.tenantId, action: "portal.invitation_created", targetType: "employee", targetId: e.id, metadata: { invitationId: row.id, role: e.roleKey, emailed: !!sendTo } });
+      return row;
+    });
+    const url = `${this.env.PUBLIC_APP_URL}/accept-invite?token=${token}`;
+    const emailed = await this.email(sendTo, e.fullName, url, inv.expiresAt);
+    return { id: inv.id, kind: inv.kind, url, code: token, expiresAt: inv.expiresAt.toISOString(), emailed };
+  }
+
+  private async email(to: string | null, name: string, url: string, expiresAt: Date) {
+    if (!to) return false;
+    const email = this.channels.get("EMAIL");
+    try {
+      await email?.send({ to, title: "Your ShikkhaDesk invitation", text: `Hello ${name}, open this link to set up your login (valid until ${expiresAt.toISOString().slice(0, 10)}): ${url}`, link: url });
+      return !!email;
+    } catch (err) {
+      this.logger.warn(`invitation e-mail failed: ${(err as Error).message}`);
+      return false;
+    }
+  }
+
   /** Portal-login status of a student and their guardians, with open invitations. */
   async access(p: Principal, studentId: string) {
     return this.db.run(async (tx) => {
@@ -152,7 +183,11 @@ export class InvitationsService {
       const inv = await tx.portalInvitation.findUnique({ where: { id } });
       if (!inv) throw new AppException("NOT_FOUND", "Invitation not found.");
       if (inv.studentId) await loadStudentFor(tx, p, inv.studentId, "student.manage");
-      else await this.guardianFor(tx, p, inv.guardianId!);
+      else if (inv.guardianId) await this.guardianFor(tx, p, inv.guardianId);
+      else {
+        const e = await tx.employee.findUniqueOrThrow({ where: { id: inv.employeeId! }, include: { campus: { select: { institutionId: true } } } });
+        if (!can(p, "staff.manage", { institutionId: e.campus.institutionId, campusId: e.campusId })) throw new AppException("NOT_FOUND", "Invitation not found.");
+      }
       if (inv.usedAt || inv.revokedAt) throw new AppException("CONFLICT", "This invitation was already used or revoked.");
       await tx.portalInvitation.update({ where: { id }, data: { revokedAt: new Date() } });
       await this.audit.inTenant(tx, { tenantId: inv.tenantId, action: "portal.invitation_revoked", targetType: "portal_invitation", targetId: id });
@@ -164,7 +199,7 @@ export class InvitationsService {
   private async load(token: string) {
     const inv = await this.control.portalInvitation.findUnique({
       where: { tokenHash: sha256(token) },
-      select: { id: true, tenantId: true, kind: true, studentId: true, guardianId: true, expiresAt: true, usedAt: true, revokedAt: true, tenant: { select: { name: true, slug: true, status: true } } },
+      select: { id: true, tenantId: true, kind: true, studentId: true, guardianId: true, employeeId: true, roleKey: true, expiresAt: true, usedAt: true, revokedAt: true, tenant: { select: { name: true, slug: true, status: true } } },
     });
     if (!inv) throw INVALID_LINK();
     return inv;
@@ -185,6 +220,9 @@ export class InvitationsService {
       if (inv.studentId) {
         const s = await this.control.student.findUnique({ where: { id: inv.studentId }, select: { fullName: true } });
         name = shortName(s?.fullName ?? "");
+      } else if (inv.employeeId) {
+        const e = await this.control.employee.findUnique({ where: { id: inv.employeeId }, select: { fullName: true } });
+        name = shortName(e?.fullName ?? "");
       } else {
         const g = await this.control.guardian.findUnique({ where: { id: inv.guardianId! }, select: { fullName: true, phone: true } });
         name = shortName(g?.fullName ?? "");
@@ -225,7 +263,19 @@ export class InvitationsService {
       if (!claimed.count) throw new AppException("CONFLICT", "This invitation was already used or was cancelled.");
 
       let institutionId: string;
-      if (inv.kind === "STUDENT") {
+      let campusId: string | null = null;
+      if (inv.kind === "EMPLOYEE") {
+        const e = await tx.employee.findUnique({ where: { id: inv.employeeId! }, select: { campusId: true, status: true, campus: { select: { institutionId: true } } } });
+        if (!e) throw INVALID_LINK();
+        if (EMPLOYMENT_BLOCKS_LOGIN.includes(e.status)) throw new AppException("CONFLICT", "This staff record is not active. Please contact the school office.");
+        if (await tx.employee.findFirst({ where: { tenantId: inv.tenantId, userId: user.id }, select: { id: true } })) {
+          throw new AppException("CONFLICT", "This account is already linked to another staff record at this school.");
+        }
+        const linked = await tx.employee.updateMany({ where: { id: inv.employeeId!, userId: null }, data: { userId: user.id } });
+        if (!linked.count) throw new AppException("CONFLICT", "This staff member already has a login.");
+        institutionId = e.campus.institutionId;
+        if (STAFF_LOGIN_ROLES[inv.roleKey as StaffLoginRole] === "CAMPUS") campusId = e.campusId;
+      } else if (inv.kind === "STUDENT") {
         const s = await tx.student.findUnique({ where: { id: inv.studentId! }, select: { userId: true, institutionId: true } });
         if (!s) throw INVALID_LINK();
         if (await tx.student.findFirst({ where: { tenantId: inv.tenantId, userId: user.id }, select: { id: true } })) {
@@ -250,14 +300,14 @@ export class InvitationsService {
       let m = await tx.membership.findUnique({ where: { tenantId_userId: { tenantId: inv.tenantId, userId: user.id } } });
       if (m && m.status !== "ACTIVE") throw new AppException("FORBIDDEN", "Your access to this school is suspended. Please contact the school office.");
       m ??= await tx.membership.create({ data: { tenantId: inv.tenantId, userId: user.id, status: "ACTIVE", activatedAt: new Date() } });
-      const role = await tx.role.findFirstOrThrow({ where: { tenantId: inv.tenantId, key: inv.kind } });
-      if (!(await tx.membershipRole.findFirst({ where: { membershipId: m.id, roleId: role.id } }))) {
-        await tx.membershipRole.create({ data: { tenantId: inv.tenantId, membershipId: m.id, roleId: role.id, scopeType: "INSTITUTION", institutionId } });
+      const role = await tx.role.findFirstOrThrow({ where: { tenantId: inv.tenantId, key: inv.kind === "EMPLOYEE" ? inv.roleKey! : inv.kind } });
+      if (!(await tx.membershipRole.findFirst({ where: { membershipId: m.id, roleId: role.id, ...(inv.kind === "EMPLOYEE" ? { institutionId, campusId } : {}) } }))) {
+        await tx.membershipRole.create({ data: { tenantId: inv.tenantId, membershipId: m.id, roleId: role.id, scopeType: campusId ? "CAMPUS" : "INSTITUTION", institutionId, campusId } });
       }
       await this.audit.control(
         {
-          tenantId: inv.tenantId, action: "portal.invitation_accepted", actorUserId: user.id, targetType: inv.kind === "STUDENT" ? "student" : "guardian",
-          targetId: inv.studentId ?? inv.guardianId!, metadata: { invitationId: inv.id, mode: input.mode, newAccount: input.mode === "register" },
+          tenantId: inv.tenantId, action: "portal.invitation_accepted", actorUserId: user.id, targetType: inv.kind.toLowerCase(),
+          targetId: inv.studentId ?? inv.guardianId ?? inv.employeeId!, metadata: { invitationId: inv.id, mode: input.mode, newAccount: input.mode === "register" },
         },
         tx,
       );

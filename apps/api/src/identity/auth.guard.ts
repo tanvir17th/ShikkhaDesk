@@ -3,7 +3,7 @@ import { Reflector } from "@nestjs/core";
 import type { Request } from "express";
 import { AppException } from "../common/app-exception.js";
 import { requestContext } from "../common/request-context.js";
-import { IS_PUBLIC } from "../authz/decorators.js";
+import { ALLOWED_WHILE_PASSWORD_CHANGE, IS_PUBLIC } from "../authz/decorators.js";
 import type { Principal } from "../authz/principal.js";
 import { PrincipalLoader } from "./principal.loader.js";
 import { TokenService } from "./token.service.js";
@@ -38,6 +38,9 @@ export class AuthGuard implements CanActivate {
     // NOTE: any client-sent tenant header/body is ignored — tenant comes only from the
     // verified session + an ACTIVE membership (BR-002, SRS 7.3).
     const principal = await this.principals.load(claims);
+    if (principal.mustChangePassword && !this.reflector.getAllAndOverride<boolean>(ALLOWED_WHILE_PASSWORD_CHANGE, [ctx.getHandler(), ctx.getClass()])) {
+      throw new AppException("PASSWORD_CHANGE_REQUIRED", "Choose a new password before continuing.");
+    }
     req.principal = principal;
     const store = requestContext.get();
     if (store) store.principal = principal;

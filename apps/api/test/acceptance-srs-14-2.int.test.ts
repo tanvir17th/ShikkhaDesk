@@ -97,8 +97,9 @@ describe("SRS §14.2 mandatory acceptance scenarios", () => {
   it("AC-04 · teacher scope: marks only for the assigned section AND subject", async () => {
     const ec = await db.examClass.findFirstOrThrow({ where: { class: { code: PURE_TEACHER.classCode, institutionId: fx.dic.id } } });
     const other = await db.classSubject.findFirstOrThrow({ where: { classId: ec.classId, subjectId: { not: teacher.subject.id } } });
-    const sheet = await api(app).get(`${T}/exam-classes/${ec.id}/marks?sectionId=${teacher.section.id}&subjectId=${other.subjectId}`).set(bearer(teacherToken)).expect(200);
-    expect(sheet.body.canEdit).toBe(false);
+    // Another subject's sheet isn't even readable (assignment-bound); read it as the owner to attempt the write.
+    await api(app).get(`${T}/exam-classes/${ec.id}/marks?sectionId=${teacher.section.id}&subjectId=${other.subjectId}`).set(bearer(teacherToken)).expect(404);
+    const sheet = await api(app).get(`${T}/exam-classes/${ec.id}/marks?sectionId=${teacher.section.id}&subjectId=${other.subjectId}`).set(bearer((await login(app, "principal@dhaka-ideal.test")).accessToken)).expect(200);
     const studentId = sheet.body.students[0].id;
     await api(app)
       .put(`${T}/exam-classes/${ec.id}/marks`)

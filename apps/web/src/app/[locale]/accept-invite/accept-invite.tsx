@@ -14,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface Preview {
   status: "VALID" | "EXPIRED" | "USED" | "REVOKED";
-  kind: "STUDENT" | "GUARDIAN";
+  kind: "STUDENT" | "GUARDIAN" | "EMPLOYEE";
   school: string;
   name: string;
   children: string[];
@@ -97,7 +97,7 @@ function Accept({ preview, token, lang }: { preview: Preview; token: string; lan
       if (!r.ok) return setError(body?.error?.message ?? t("failed"));
       // Full navigation: the new session cookies apply to every request from here on.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.assign(`/${lang}/portal`);
+      window.location.assign(`/${lang}/${preview.kind === "EMPLOYEE" ? "dashboard" : "portal"}`);
     } finally {
       setPending(false);
     }
@@ -114,7 +114,7 @@ function Accept({ preview, token, lang }: { preview: Preview; token: string; lan
         <p className="flex items-center gap-1.5 text-xs font-medium text-success"><ShieldCheck className="size-4" /> {preview.school}</p>
         <h1 className="text-xl font-semibold">{t(preview.kind === "STUDENT" ? "welcomeStudent" : "welcomeGuardian", { name: preview.name })}</h1>
         <p className="text-sm text-muted-foreground">
-          {preview.kind === "GUARDIAN" && preview.children.length > 0 ? t("forChildren", { children: preview.children.join(", ") }) : t("intro")}
+          {preview.kind === "GUARDIAN" && preview.children.length > 0 ? t("forChildren", { children: preview.children.join(", ") }) : t(preview.kind === "EMPLOYEE" ? "introStaff" : "intro")}
         </p>
       </div>
       {error && <p role="alert" className="rounded-lg bg-destructive-subtle px-3 py-2 text-sm text-destructive-subtle-foreground">{error}</p>}

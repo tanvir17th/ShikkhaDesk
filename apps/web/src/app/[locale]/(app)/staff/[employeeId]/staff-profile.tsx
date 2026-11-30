@@ -18,6 +18,8 @@ import { api } from "@/lib/client/api";
 import { localName, useClasses, useYears } from "@/lib/client/refs";
 import { useCan } from "@/lib/client/session";
 import type { Assignment, Employee } from "@/lib/client/types";
+import { StaffAccount } from "./staff-account";
+import { StaffActions } from "./staff-actions";
 import { useToday } from "@/lib/client/today";
 
 export function StaffProfile({ employeeId }: { employeeId: string }) {
@@ -46,8 +48,10 @@ export function StaffProfile({ employeeId }: { employeeId: string }) {
             {e.department && ` · ${e.department.name}`}
           </p>
         </div>
+        {can("staff.manage") && <StaffActions e={e} />}
       </div>
       <PageBody>
+        {can("member.read") && <StaffAccount e={e} />}
         <div className="grid gap-4 lg:grid-cols-3">
           <Section title={t("details")}>
             <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 p-4 text-sm">

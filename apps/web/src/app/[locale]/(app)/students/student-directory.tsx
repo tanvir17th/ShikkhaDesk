@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Link, useRouter } from "@/i18n/navigation";
 import { api, qs } from "@/lib/client/api";
 import { localName, useClasses, useYears } from "@/lib/client/refs";
-import { useCan } from "@/lib/client/session";
+import { useCan, useSession } from "@/lib/client/session";
 import type { Paginated, StudentListItem } from "@/lib/client/types";
 import { useUrlState } from "@/lib/client/url-state";
 
@@ -31,7 +31,14 @@ export function StudentDirectory() {
   const router = useRouter();
   const url = useUrlState(DEFAULTS);
   const years = useYears();
-  const classes = useClasses();
+  const { me } = useSession();
+  const allClasses = useClasses();
+  // Teachers filter only among the sections they teach (the API enforces the same limit).
+  const classes = useMemo(() => {
+    if (!me?.teaching.only) return allClasses;
+    const mine = new Set(me.teaching.assignments.map((a) => a.sectionId));
+    return { error: allClasses.error, data: allClasses.data?.map((c) => ({ ...c, sections: c.sections.filter((x) => mine.has(x.id)) })).filter((c) => c.sections.length) };
+  }, [allClasses, me]);
   const [search, setSearch] = useState(url.get("q"));
 
   // Debounce typing → URL (and therefore the query).
@@ -92,7 +99,8 @@ export function StudentDirectory() {
   return (
     <>
       <PageHeader
-        title={t("title")}
+        title={t(me?.teaching.only ? "myTitle" : "title")}
+        description={me?.teaching.only ? t("myHint") : undefined}
         actions={
           can("student.manage") && (
             <>

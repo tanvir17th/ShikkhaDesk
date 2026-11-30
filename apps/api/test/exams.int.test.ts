@@ -72,8 +72,8 @@ describe("marks entry (FR-055/056)", () => {
     expect(over.body.error.details[0]).toMatchObject({ path: "entries.0.value", message: "Max is 70" });
     await api(app).put(`/api/v1/tenant/exam-classes/${ec.C9!.id}/marks`).set(bearer(teacher)).send({ sectionId: c9b.id, subjectId: phy.id, entries: [{ studentId: sheet.body.students[1].id, componentId: cq.id, value: 40, isAbsent: true }] }).expect(400);
 
-    const mathSheet = await api(app).get(`/api/v1/tenant/exam-classes/${ec.C9!.id}/marks?sectionId=${c9b.id}&subjectId=${math.id}`).set(bearer(teacher)).expect(200);
-    expect(mathSheet.body.canEdit).toBe(false);
+    const mathSheet = await api(app).get(`/api/v1/tenant/exam-classes/${ec.C9!.id}/marks?sectionId=${c9b.id}&subjectId=${math.id}`).set(bearer((await login(app, "principal@dhaka-ideal.test")).accessToken)).expect(200);
+    await api(app).get(`/api/v1/tenant/exam-classes/${ec.C9!.id}/marks?sectionId=${c9b.id}&subjectId=${math.id}`).set(bearer(teacher)).expect(404);
     await api(app).put(`/api/v1/tenant/exam-classes/${ec.C9!.id}/marks`).set(bearer(teacher)).send({ sectionId: c9b.id, subjectId: math.id, entries: [{ studentId: sheet.body.students[1].id, componentId: mathSheet.body.components[0].id, value: 40 }] }).expect(403);
 
     const audit = await db.auditLog.findFirstOrThrow({ where: { action: "marks.saved", targetId: ec.C9!.id }, orderBy: { occurredAt: "desc" } });

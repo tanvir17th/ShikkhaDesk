@@ -54,6 +54,7 @@ export interface ExamListItem {
 }
 export interface ExamComponent { id: string; code: string; name: string; maxMarks: number; passMarks: number | null; weight: number; entered?: number }
 export interface ExamClassDetail {
+  enterable: { sectionId: string; subjectId: string }[];
   id: string; resultStatus: "DRAFT" | "REVIEWED" | "APPROVED" | "PUBLISHED"; publishedAt: string | null; resultsComputedAt: string | null; marksChangedAt: string | null;
   exam: { id: string; code: string; name: string; nameBn: string | null; startDate: string; endDate: string; academicYear: { name: string } };
   grading: { scale: string; version: number; bands: { letter: string; minPercent: number; gradePoint: number; isPass: boolean }[] };

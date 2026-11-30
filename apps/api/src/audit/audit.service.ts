@@ -25,7 +25,7 @@ export class AuditService {
     return {
       tenantId: e.tenantId,
       action: e.action,
-      actorType: e.actorType ?? (e.actorUserId ? "USER" : "SYSTEM"),
+      actorType: e.actorType ?? (e.actorUserId ?? ctx?.principal?.userId ? "USER" : "SYSTEM"),
       actorUserId: e.actorUserId ?? ctx?.principal?.userId ?? null,
       targetType: e.targetType,
       targetId: e.targetId,

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { bdMobileSchema, codeSchema, isoDate, optionalText, trimmed } from "./common.ts";
+import { bdMobileSchema, codeSchema, isoDate, optionalText, trimmed, patchOf } from "./common.ts";
 
 export const INSTITUTION_TYPE = ["SCHOOL", "COLLEGE", "SCHOOL_AND_COLLEGE", "MADRASA", "OTHER"] as const;
 
@@ -27,7 +27,7 @@ export const campusSchema = z.object({
   address: optionalText(400),
   isActive: z.boolean().default(true),
 });
-export const campusUpdateSchema = campusSchema.omit({ institutionId: true }).partial();
+export const campusUpdateSchema = patchOf(campusSchema.omit({ institutionId: true }));
 
 /** FR-019 */
 export const departmentSchema = z.object({
@@ -37,7 +37,7 @@ export const departmentSchema = z.object({
   nameBn: optionalText(120),
   isActive: z.boolean().default(true),
 });
-export const departmentUpdateSchema = departmentSchema.omit({ institutionId: true }).partial();
+export const departmentUpdateSchema = patchOf(departmentSchema.omit({ institutionId: true }));
 
 const endAfterStart = { path: ["endDate"], message: "End date must be after the start date" };
 
@@ -63,7 +63,7 @@ export const classSchema = z.object({
   sortOrder: z.number().int().min(0).max(999).default(0),
   isActive: z.boolean().default(true),
 });
-export const classUpdateSchema = classSchema.omit({ institutionId: true }).partial();
+export const classUpdateSchema = patchOf(classSchema.omit({ institutionId: true }));
 
 export const sectionSchema = z.object({
   classId: z.uuid(),
@@ -73,7 +73,7 @@ export const sectionSchema = z.object({
   capacity: z.number().int().min(1).max(500).nullable().default(null),
   isActive: z.boolean().default(true),
 });
-export const sectionUpdateSchema = sectionSchema.omit({ classId: true }).partial();
+export const sectionUpdateSchema = patchOf(sectionSchema.omit({ classId: true }));
 
 export const SUBJECT_TYPE = ["COMPULSORY", "ELECTIVE", "OPTIONAL", "RELIGIOUS"] as const;
 export const subjectSchema = z.object({
@@ -84,7 +84,7 @@ export const subjectSchema = z.object({
   type: z.enum(SUBJECT_TYPE).default("COMPULSORY"),
   isActive: z.boolean().default(true),
 });
-export const subjectUpdateSchema = subjectSchema.omit({ institutionId: true }).partial();
+export const subjectUpdateSchema = patchOf(subjectSchema.omit({ institutionId: true }));
 
 /** Replaces a class's subject list (FR-042 class–subject relationships). */
 export const classSubjectsSchema = z.object({

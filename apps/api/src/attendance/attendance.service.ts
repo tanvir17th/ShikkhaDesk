@@ -33,7 +33,7 @@ export class AttendanceService {
   }
 
   private scope(s: Awaited<ReturnType<AttendanceService["section"]>>): ResourceScope {
-    return { institutionId: s.class.institutionId, campusId: s.campusId };
+    return { institutionId: s.class.institutionId, campusId: s.campusId, sectionId: s.id };
   }
 
   /** Supervisors (attendance.correct over the section) or teachers assigned to the section/subject. */
@@ -81,7 +81,7 @@ export class AttendanceService {
       const mine = await myTeachingSections(tx, p.userId, today);
       const out = [];
       for (const s of sections) {
-        const scope = { institutionId: s.class.institutionId, campusId: s.campusId };
+        const scope = { institutionId: s.class.institutionId, campusId: s.campusId, sectionId: s.id };
         const assigned = mine.filter((a) => a.sectionId === s.id);
         const supervisor = can(p, "attendance.correct", scope);
         const readable = supervisor || can(p, "attendance.read", scope);
@@ -333,7 +333,7 @@ export class AttendanceService {
         include: { section: { include: { class: true } }, academicYear: true },
       });
       if (!enrollment) return null;
-      if (!can(p, "attendance.read", { institutionId: enrollment.section.class.institutionId, campusId: enrollment.section.campusId }) && !can(p, "student.read", { institutionId: enrollment.section.class.institutionId, campusId: enrollment.section.campusId })) {
+      if (!can(p, "attendance.read", { institutionId: enrollment.section.class.institutionId, campusId: enrollment.section.campusId, sectionId: enrollment.sectionId }) && !can(p, "student.read", { institutionId: enrollment.section.class.institutionId, campusId: enrollment.section.campusId, sectionId: enrollment.sectionId })) {
         throw new AppException("NOT_FOUND", "Student not found.");
       }
       const grouped = await tx.attendanceRecord.groupBy({

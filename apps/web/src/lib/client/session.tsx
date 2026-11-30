@@ -11,6 +11,9 @@ export interface Me {
   activeTenant: MembershipSummary | null;
   memberships: MembershipSummary[];
   platformRoles: string[];
+  mustChangePassword: boolean;
+  /** `only`: student data is reachable solely through teaching assignments (teacher workspace). */
+  teaching: { only: boolean; assignments: { sectionId: string; subjectId: string | null; role: "CLASS_TEACHER" | "SUBJECT_TEACHER" }[] };
   permissions: Permission[];
   grants: { roleKey: string; scopeType: string; institutionId: string | null; campusId: string | null }[];
 }

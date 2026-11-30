@@ -5,7 +5,7 @@ import { callApiAsUser, isSameOrigin } from "@/lib/server/session";
  * token attached server-side. Only tenant/, platform/ and auth/me routes are relayed; the
  * API still decides (platform/* needs platform permissions, never a tenant role).
  */
-const ALLOWED = /^(tenant\/|platform\/|auth\/me$)/;
+const ALLOWED = /^(tenant\/|platform\/|auth\/me$|auth\/change-password$)/;
 
 async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }) {
   const { path } = await ctx.params;

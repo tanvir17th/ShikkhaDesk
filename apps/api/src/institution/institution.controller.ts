@@ -5,7 +5,7 @@ import {
   campusUpdateSchema,
   departmentSchema,
   departmentUpdateSchema,
-  institutionProfileSchema,
+  institutionProfileSchema, patchOf,
 } from "@shikkhadesk/shared";
 import { z } from "zod";
 import { AuditService } from "../audit/audit.service.js";
@@ -19,7 +19,7 @@ import { TenantDb } from "../database/tenant-db.service.js";
 import { FilesService } from "../files/files.service.js";
 
 const id = z.uuid();
-const profileUpdate = institutionProfileSchema.partial();
+const profileUpdate = patchOf(institutionProfileSchema);
 
 /** FR-017 – FR-019. */
 @ApiTags("institution")

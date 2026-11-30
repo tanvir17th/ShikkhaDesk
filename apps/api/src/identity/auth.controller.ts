@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Post } from "@nestjs/commo
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import {
+  changePasswordSchema,
   loginSchema,
   passwordResetConfirmSchema,
   passwordResetRequestSchema,
@@ -12,7 +13,8 @@ import {
   type SwitchTenantInput,
 } from "@shikkhadesk/shared";
 import { z } from "zod";
-import { AllowAuthenticated, CurrentPrincipal, Public } from "../authz/decorators.js";
+import { AllowWhilePasswordChange, AllowAuthenticated, CurrentPrincipal, Public } from "../authz/decorators.js";
+import { onlyAssignmentBound } from "../authz/access-policy.js";
 import type { Principal } from "../authz/principal.js";
 import { AuthService } from "./auth.service.js";
 
@@ -52,6 +54,7 @@ export class AuthController {
   }
 
   @AllowAuthenticated()
+  @AllowWhilePasswordChange()
   @ApiBearerAuth()
   @Get("me")
   async me(@CurrentPrincipal() p: Principal) {
@@ -60,6 +63,9 @@ export class AuthController {
     // still enforces every request; this is presentation only.
     return {
       ...me,
+      mustChangePassword: !!p.mustChangePassword,
+      // Teacher workspace hints; the API enforces the same limits on every request.
+      teaching: { only: onlyAssignmentBound(p, "student.read"), assignments: p.tenant?.teaching ?? [] },
       activeTenant: me.memberships.find((m) => m.tenantId === p.tenant?.tenantId) ?? null,
       permissions: [...new Set(p.tenant?.grants.flatMap((g) => [...g.permissions]) ?? []), ...p.platformPermissions].sort(),
       grants: p.tenant?.grants.map((g) => ({ roleKey: g.roleKey, scopeType: g.scopeType, institutionId: g.institutionId, campusId: g.campusId })) ?? [],
@@ -67,6 +73,7 @@ export class AuthController {
   }
 
   @AllowAuthenticated()
+  @AllowWhilePasswordChange()
   @ApiBearerAuth()
   @Post("logout")
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -80,6 +87,16 @@ export class AuthController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async logoutAll(@CurrentPrincipal() p: Principal) {
     await this.auth.logoutAll(p.userId);
+  }
+
+  @AllowAuthenticated()
+  @AllowWhilePasswordChange()
+  @ApiBearerAuth()
+  @Throttle(AUTH_LIMIT)
+  @Post("change-password")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async changePassword(@CurrentPrincipal() p: Principal, @Body({ schema: changePasswordSchema }) body: z.infer<typeof changePasswordSchema>) {
+    await this.auth.changePassword(p.userId, p.sessionId, body.currentPassword, body.newPassword);
   }
 
   @Public()

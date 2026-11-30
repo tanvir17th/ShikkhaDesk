@@ -5,6 +5,7 @@ import { AuditService } from "../audit/audit.service.js";
 import { can } from "../authz/access-policy.js";
 import type { Principal } from "../authz/principal.js";
 import { AppException } from "../common/app-exception.js";
+import { studentScopeWhere } from "../students/student-access.js";
 import { TenantDb } from "../database/tenant-db.service.js";
 import { ObjectStorage } from "./object-storage.service.js";
 
@@ -106,7 +107,13 @@ export class FilesService {
 
   /** Short-lived signed URL after an authorisation check (SRS 14.2 #9: no guessable URLs). */
   async downloadUrl(p: Principal, fileId: string) {
-    const file = await this.db.run((tx) => tx.fileAsset.findUnique({ where: { id: fileId } }));
+    const file = await this.db.run(async (tx) => {
+      const f = await tx.fileAsset.findUnique({ where: { id: fileId } });
+      // A photo is student data: holding student.read somewhere is not enough, THIS student must
+      // be in scope (or the caller just uploaded it and hasn't attached it yet).
+      if (f?.purpose === "STUDENT_PHOTO" && f.uploadedById !== p.userId && !(await tx.student.findFirst({ where: { AND: [{ photoFileId: fileId }, studentScopeWhere(p, "student.read")] }, select: { id: true } }))) return null;
+      return f;
+    });
     if (!file || file.status !== "AVAILABLE") throw new AppException("NOT_FOUND", "File not found.");
     const rule = READ[file.purpose];
     if (rule !== "any-member" && !can(p, rule)) throw new AppException("NOT_FOUND", "File not found.");

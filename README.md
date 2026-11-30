@@ -55,6 +55,13 @@ Seeded logins all use `ShikkhaDesk@2026!` (dev only):
 | headmaster@ctg-model.test | Chattogram Model School | TENANT_OWNER |
 | 01911000301 (mobile) | Chattogram Model School | GUARDIAN |
 
+## Phase 10 — staff editing, staff logins, teacher workspace
+
+- **Staff lifecycle (FR-038/087):** `PATCH tenant/staff/:id` edits the profile; status has its own endpoint (`POST …/status`, reason required, audited). Suspended / ended employment suspends the login and signs the person out; ended employment also ends assignments. Reactivating never restores a login silently.
+- **Staff logins (FR-003/039):** invite link (`/accept-invite`, role fixed at issue) or immediate login with a temporary password. `mustChangePassword` is enforced by the API on every route. Sign-in works with `EMP-00012@school-slug`. Logins are global, so an admin can never adopt an existing login, manage someone who outranks them, or set the password of a login also used at another school or by platform staff.
+- **Assignment-bound teachers (FR-033/040/047/055):** a TEACHER grant reaches `student.read`, `attendance.read` and `exam.read` only for currently assigned sections. Enforced in `authz/access-policy.ts`: a check without a section fails closed. Other roles held by the same person keep their own scope.
+- **PATCH schemas** use `patchOf()`, never `.partial()` (Zod 4 fills in defaults for absent keys).
+
 ## Phase 9 — SaaS platform console (`/platform`, SRS 5.2)
 
 | Item | What shipped |

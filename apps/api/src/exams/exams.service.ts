@@ -19,12 +19,12 @@ import { DocumentsService } from "../pdf/documents.service.js";
 import type { PdfLang } from "../pdf/templates.js";
 import { AuditService } from "../audit/audit.service.js";
 import { hasTeachingAssignment } from "../academic/teaching-scope.js";
-import { can } from "../authz/access-policy.js";
+import { can, onlyAssignmentBound, taughtSectionIds } from "../authz/access-policy.js";
 import { visibleInstitutionIds } from "../authz/institution-scope.js";
 import type { Principal } from "../authz/principal.js";
 import { assertCan } from "../authz/scope.js";
 import { AppException } from "../common/app-exception.js";
-import { fromDate, toDate } from "../common/dates.js";
+import { fromDate, toDate, todayIso } from "../common/dates.js";
 import { serialize } from "../common/serialize.js";
 import type { AppTx } from "../database/prisma.factory.js";
 import { TenantDb } from "../database/tenant-db.service.js";
@@ -85,8 +85,10 @@ export class ExamsService {
   async list(p: Principal, academicYearId?: string) {
     return this.db.run(async (tx) => {
       const visible = await visibleInstitutionIds(tx, p, "exam.read");
+      const taught = taughtSectionIds(p, "exam.read");
+      const taughtClass = { class: { sections: { some: { id: { in: taught } } } } };
       const exams = await tx.exam.findMany({
-        where: { ...(academicYearId ? { academicYearId } : {}), ...(visible ? { institutionId: { in: visible } } : {}) },
+        where: { ...(academicYearId ? { academicYearId } : {}), ...(visible ? { OR: [{ institutionId: { in: visible } }, ...(taught.length ? [{ classes: { some: taughtClass } }] : [])] } : {}) },
         orderBy: { startDate: "desc" },
         include: {
           academicYear: { select: { id: true, name: true } },
@@ -95,7 +97,9 @@ export class ExamsService {
           classes: { include: { class: { select: { id: true, code: true, name: true, nameBn: true, sortOrder: true } }, _count: { select: { results: true } } } },
         },
       });
-      return serialize(exams.map((e) => ({ ...e, classes: e.classes.sort((a, b) => a.class.sortOrder - b.class.sortOrder) })));
+      // Teachers see only the classes they teach within an exam.
+      const mine = new Set((await tx.section.findMany({ where: { id: { in: taught } }, select: { classId: true } })).map((x) => x.classId));
+      return serialize(exams.map((e) => ({ ...e, classes: e.classes.filter((c) => !visible || visible.includes(e.institutionId) || mine.has(c.classId)).sort((a, b) => a.class.sortOrder - b.class.sortOrder) })));
     });
   }
 
@@ -110,10 +114,17 @@ export class ExamsService {
     });
     if (!ec) throw new AppException("NOT_FOUND", "Exam class not found.");
     const institutionId = ec.exam.institutionId;
-    if (!can(p, "exam.read", { institutionId }) && !ec.class.sections.some((s) => can(p, "exam.read", { institutionId, campusId: s.campusId }))) {
-      throw new AppException("NOT_FOUND", "Exam class not found.");
-    }
+    if (!this.visibleSections(p, ec).length && !can(p, "exam.read", { institutionId })) throw new AppException("NOT_FOUND", "Exam class not found.");
     return ec;
+  }
+
+  /** Sections of the exam class whose student data the caller may see. */
+  private visibleSections<S extends { id: string; campusId: string }>(p: Principal, ec: { exam: { institutionId: string }; class: { sections: S[] } }): S[] {
+    return ec.class.sections.filter((s) => can(p, "exam.read", { institutionId: ec.exam.institutionId, campusId: s.campusId, sectionId: s.id }));
+  }
+  /** null = whole class (institution-wide reader). */
+  private sectionFilter(p: Principal, ec: Parameters<ExamsService["visibleSections"]>[1]): string[] | null {
+    return can(p, "exam.read", { institutionId: ec.exam.institutionId }) ? null : this.visibleSections(p, ec).map((s) => s.id);
   }
 
   /** Enrollments that sit this exam: in the class during the exam year, not ended before it began. */
@@ -139,9 +150,13 @@ export class ExamsService {
   async getExamClass(p: Principal, examClassId: string) {
     return this.db.run(async (tx) => {
       const ec = await this.loadExamClass(tx, p, examClassId);
-      const roster = await this.roster(tx, ec);
+      const only = this.sectionFilter(p, ec);
+      const roster = (await this.roster(tx, ec)).filter((r) => !only || only.includes(r.sectionId));
+      const sections = ec.class.sections.filter((s) => !only || only.includes(s.id));
       const componentIds = ec.subjects.flatMap((s) => s.components.map((c) => c.id));
-      const counts = await tx.mark.groupBy({ by: ["componentId"], where: { componentId: { in: componentIds } }, _count: { _all: true } });
+      const counts = await tx.mark.groupBy({ by: ["componentId"], where: { componentId: { in: componentIds }, ...(only ? { enrollment: { sectionId: { in: only } } } : {}) }, _count: { _all: true } });
+      const enterable: { sectionId: string; subjectId: string }[] = [];
+      for (const s of sections) for (const x of ec.subjects) if (await this.canEnterMarks(tx, p, ec, s.id, x.subjectId)) enterable.push({ sectionId: s.id, subjectId: x.subjectId });
       const byComponent = new Map(counts.map((c) => [c.componentId, c._count._all]));
       const institutionId = ec.exam.institutionId;
       return {
@@ -149,7 +164,7 @@ export class ExamsService {
         exam: serialize({ id: ec.exam.id, code: ec.exam.code, name: ec.exam.name, nameBn: ec.exam.nameBn, startDate: ec.exam.startDate, endDate: ec.exam.endDate, academicYear: { id: ec.exam.academicYear.id, name: ec.exam.academicYear.name } }),
         grading: { scale: ec.exam.gradingVersion.gradingScale.name, version: ec.exam.gradingVersion.version, bands: this.bands(ec).sort((a, b) => b.minPercent - a.minPercent) },
         class: { id: ec.class.id, code: ec.class.code, name: ec.class.name, nameBn: ec.class.nameBn },
-        sections: ec.class.sections.map((s) => ({ id: s.id, name: s.name, nameBn: s.nameBn, campus: s.campus })),
+        sections: sections.map((s) => ({ id: s.id, name: s.name, nameBn: s.nameBn, campus: s.campus })),
         students: roster.length,
         subjects: ec.subjects.map((s) => ({
           id: s.id, subjectId: s.subjectId, code: s.subject.code, name: s.subject.name, nameBn: s.subject.nameBn, isOptional: s.isOptional,
@@ -157,6 +172,8 @@ export class ExamsService {
           entered: s.components.reduce((n, c) => n + (byComponent.get(c.id) ?? 0), 0),
           expected: s.components.length * roster.length,
         })),
+        // Exactly the (section, subject) pairs this person may enter marks for.
+        enterable,
         can: {
           manage: can(p, "exam.manage", { institutionId }),
           compute: can(p, "result.approve", { institutionId }) || can(p, "exam.manage", { institutionId }),
@@ -187,7 +204,8 @@ export class ExamsService {
     const scope = { institutionId: ec.exam.institutionId, campusId: section.campusId };
     if (can(p, "exam.manage", scope)) return true;
     if (!can(p, "marks.enter", scope)) return false;
-    return hasTeachingAssignment(tx, p.userId, sectionId, { subjectId, roles: ["SUBJECT_TEACHER"], date: ec.exam.startDate });
+    // Today, not the exam date: a replacement teacher can enter marks, the one replaced can't.
+    return hasTeachingAssignment(tx, p.userId, sectionId, { subjectId, roles: ["SUBJECT_TEACHER"], date: toDate(todayIso()) });
   }
 
   async marksSheet(p: Principal, examClassId: string, sectionId: string, subjectId: string) {
@@ -197,7 +215,9 @@ export class ExamsService {
       if (!es) throw new AppException("NOT_FOUND", "This subject isn’t part of the exam.");
       const canEnter = await this.canEnterMarks(tx, p, ec, sectionId, subjectId);
       const section = ec.class.sections.find((s) => s.id === sectionId);
-      if (!section || (!canEnter && !can(p, "exam.read", { institutionId: ec.exam.institutionId, campusId: section.campusId }))) throw new AppException("NOT_FOUND", "Section not found.");
+      // A subject teacher reads only their own subject's sheet; the class teacher reads them all.
+      const teacherMayRead = !onlyAssignmentBound(p, "exam.read") || (p.tenant?.teaching ?? []).some((t) => t.sectionId === sectionId && (t.role === "CLASS_TEACHER" || t.subjectId === subjectId));
+      if (!section || (!canEnter && (!teacherMayRead || !can(p, "exam.read", { institutionId: ec.exam.institutionId, campusId: section.campusId, sectionId })))) throw new AppException("NOT_FOUND", "Section not found.");
       const roster = await this.roster(tx, ec, sectionId);
       const marks = await tx.mark.findMany({ where: { componentId: { in: es.components.map((c) => c.id) }, studentId: { in: roster.map((r) => r.student.id) } } });
       const key = (s: string, c: string) => `${s}:${c}`;
@@ -313,8 +333,9 @@ export class ExamsService {
   async results(p: Principal, examClassId: string) {
     return this.db.run(async (tx) => {
       const ec = await this.loadExamClass(tx, p, examClassId);
+      const only = this.sectionFilter(p, ec);
       const rows = await tx.result.findMany({
-        where: { examClassId },
+        where: { examClassId, ...(only ? { enrollment: { sectionId: { in: only } } } : {}) },
         orderBy: [{ rank: { sort: "asc", nulls: "last" } }, { student: { fullName: "asc" } }],
         include: { student: { select: { id: true, studentNo: true, fullName: true, fullNameBn: true } }, enrollment: { select: { rollNo: true, section: { select: { name: true } } } } },
       });
@@ -417,8 +438,8 @@ export class ExamsService {
 
   async revisions(p: Principal, examClassId: string) {
     return this.db.run(async (tx) => {
-      await this.loadExamClass(tx, p, examClassId);
-      return serialize(await tx.resultRevision.findMany({ where: { examClassId }, orderBy: { revisedAt: "desc" }, include: { student: { select: { fullName: true, studentNo: true } } } }));
+      const only = this.sectionFilter(p, await this.loadExamClass(tx, p, examClassId));
+      return serialize(await tx.resultRevision.findMany({ where: { examClassId, ...(only ? { result: { enrollment: { sectionId: { in: only } } } } : {}) }, orderBy: { revisedAt: "desc" }, include: { student: { select: { fullName: true, studentNo: true } } } }));
     });
   }
 

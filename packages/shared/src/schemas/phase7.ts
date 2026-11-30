@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isoDate } from "./common.ts";
+import { isoDate, patchOf } from "./common.ts";
 import { REPORTS, reportQuerySchema } from "./finance.ts";
 
 // ── Tenant policies (FR-052) ──────────────────────────────────────────────────────
@@ -11,7 +11,7 @@ export const tenantSettingsSchema = z.object({
   pushNotifications: z.boolean(),
 });
 export type TenantSettings = z.infer<typeof tenantSettingsSchema>;
-export const updateTenantSettingsSchema = tenantSettingsSchema.partial().refine((v) => Object.keys(v).length > 0, "Nothing to update");
+export const updateTenantSettingsSchema = patchOf(tenantSettingsSchema).refine((v) => Object.keys(v).length > 0, "Nothing to update");
 export const DEFAULT_TENANT_SETTINGS: TenantSettings = { notifyGuardianOnAbsence: false, smsAnnouncements: false, pushNotifications: true };
 
 // ── Subject / period attendance (FR-047) ─────────────────────────────────────────

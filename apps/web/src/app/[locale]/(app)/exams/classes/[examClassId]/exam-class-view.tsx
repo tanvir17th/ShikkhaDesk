@@ -20,6 +20,7 @@ import { Link } from "@/i18n/navigation";
 import { api, ApiError, qs } from "@/lib/client/api";
 import { localName } from "@/lib/client/refs";
 import type { ExamClassDetail, MarksSheet, ResultRow } from "@/lib/client/types";
+import { useSession } from "@/lib/client/session";
 import { useUrlState } from "@/lib/client/url-state";
 import { cn } from "@/lib/utils";
 
@@ -142,8 +143,13 @@ function MarksTab({ ec }: { ec: ExamClassDetail }) {
   const lang = useLocale();
   const qc = useQueryClient();
   const url = useUrlState({ msec: "", msub: "" });
-  const sectionId = url.get("msec") || ec.sections[0]?.id || "";
-  const subjectId = url.get("msub") || ec.subjects[0]?.subjectId || "";
+  // Pre-select what this person may enter; a pure teacher is offered nothing else.
+  const { me } = useSession();
+  const sectionId = url.get("msec") || ec.enterable[0]?.sectionId || ec.sections[0]?.id || "";
+  const classTeacher = me?.teaching.assignments.some((a) => a.sectionId === sectionId && a.role === "CLASS_TEACHER");
+  const subjects = me?.teaching.only && !classTeacher ? ec.subjects.filter((s) => me.teaching.assignments.some((a) => a.sectionId === sectionId && a.subjectId === s.subjectId)) : ec.subjects;
+  const wanted = url.get("msub");
+  const subjectId = (subjects.some((s) => s.subjectId === wanted) && wanted) || ec.enterable.find((x) => x.sectionId === sectionId && subjects.some((s) => s.subjectId === x.subjectId))?.subjectId || subjects[0]?.subjectId || "";
   const sheet = useQuery({
     queryKey: ["marks", ec.id, sectionId, subjectId],
     enabled: !!sectionId && !!subjectId,
@@ -203,7 +209,7 @@ function MarksTab({ ec }: { ec: ExamClassDetail }) {
           <Select value={subjectId} onValueChange={(v) => url.set({ msub: v })}>
             <SelectTrigger id="m-subject" className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {ec.subjects.map((s) => (
+              {subjects.map((s) => (
                 <SelectItem key={s.subjectId} value={s.subjectId}>
                   {localName(lang, s)} {s.isOptional && `(${tt("optional")})`} · {Math.round((s.entered / Math.max(1, s.expected)) * 100)}%
                 </SelectItem>

@@ -57,7 +57,11 @@
     "platformPlans": "Plans",
     "platformSubscriptions": "Subscriptions & invoices",
     "platformSupport": "Support access",
-    "platformAudit": "Audit log"
+    "platformAudit": "Audit log",
+    "myDashboard": "My Dashboard",
+    "myStudents": "My Students",
+    "classRoutine": "Class Routine",
+    "examsMarks": "Exams & Marks Entry"
   },
   "group": {
     "overview": "Overview",
@@ -68,7 +72,8 @@
     "admin": "Administration",
     "platform": "Platform",
     "portal": "My school",
-    "platformBilling": "SaaS billing"
+    "platformBilling": "SaaS billing",
+    "teaching": "Teaching"
   },
   "topbar": {
     "search": "Search students, invoices, staff…",
@@ -577,7 +582,18 @@
     "noTenants": "Your account isn’t linked to any active institution yet.",
     "platformOnly": "Platform console screens arrive in a later release.",
     "platformConsole": "Platform console",
-    "platformConsoleHint": "Manage tenants, plans, billing and support"
+    "platformConsoleHint": "Manage tenants, plans, billing and support",
+    "identifierHint": "Staff: EMP-00012@your-school",
+    "changePassword": "Change password",
+    "currentPassword": "Current password",
+    "newPassword": "New password (10+ characters)",
+    "repeatPassword": "Repeat new password",
+    "passwordMismatch": "The passwords don’t match.",
+    "passwordChanged": "Password changed",
+    "mustChangeHint": "An administrator set your password. Choose your own to continue.",
+    "changeHint": "You will stay signed in here and be signed out on other devices.",
+    "signOutInstead": "Sign out instead",
+    "loginIdentifier": "Email, mobile or employee ID"
   },
   "institution": {
     "title": "Institution settings",
@@ -732,7 +748,9 @@
       "ON_LEAVE": "On leave",
       "RESIGNED": "Resigned",
       "TERMINATED": "Terminated",
-      "RETIRED": "Retired"
+      "RETIRED": "Retired",
+      "SUSPENDED": "Suspended",
+      "ARCHIVED": "Archived"
     },
     "types": {
       "PERMANENT": "Permanent",
@@ -741,7 +759,78 @@
       "GUEST": "Guest"
     },
     "employmentType": "Employment type",
-    "details": "Details"
+    "details": "Details",
+    "editDetails": "Edit Details",
+    "editHint": "Changing e-mail or mobile here does not change the sign-in of an existing login.",
+    "statusMenu": "Status",
+    "statusChanged": "Status changed",
+    "applyStatus": "Change status",
+    "confirmStatus": "Set {name} to “{status}”?",
+    "statusImpact": {
+      "ACTIVE": "Back to work. A suspended login is not restored automatically.",
+      "ON_LEAVE": "Assignments stay; class access pauses until they are Active again.",
+      "SUSPENDED": "Signs them out now and suspends their login. Assignments are kept.",
+      "RESIGNED": "Ends all teaching assignments and suspends their login.",
+      "ARCHIVED": "Ends all teaching assignments and suspends their login. History is kept."
+    },
+    "loginRoles": {
+      "TEACHER": "Teacher",
+      "CAMPUS_ADMIN": "Campus admin",
+      "ACADEMIC_COORDINATOR": "Academic coordinator",
+      "ACCOUNTANT": "Accountant",
+      "ADMISSION_OFFICER": "Admission officer",
+      "INSTITUTION_ADMIN": "Institution admin",
+      "TENANT_OWNER": "Owner",
+      "STUDENT": "Student",
+      "GUARDIAN": "Guardian"
+    },
+    "account": {
+      "title": "Portal Login / Account",
+      "notLinked": "No login yet",
+      "notLinkedHint": "Send a link so they choose their own password, or create the login now.",
+      "cannotInvite": "You can’t create a login for this person in their current status.",
+      "openInvite": "Invited as {role}, until {date}",
+      "invite": "Login invite link",
+      "resend": "New invite link",
+      "cancelInvite": "Cancel invite",
+      "createNow": "Create Login Account Now",
+      "role": "Role",
+      "inviteTitle": "Invite {name}",
+      "inviteHint": "A single-use link, valid 7 days. A new link cancels the old one.",
+      "link": "Invite link",
+      "createLink": "Create link",
+      "once": "Shown only now. Share it privately.",
+      "done": "Done",
+      "copy": "Copy",
+      "copyFailed": "Couldn’t copy — select the text instead.",
+      "createTitle": "Create login for {name}",
+      "createHint": "They can sign in at once, also with their employee ID.",
+      "resetTitle": "Reset password for {name}",
+      "resetHint": "Signs them out everywhere.",
+      "password": "Temporary password",
+      "passwordHint": "At least 10 characters",
+      "generate": "Generate",
+      "forceChange": "Force password reset on first login",
+      "signsInWith": "Signs in with",
+      "lastLogin": "Last sign-in",
+      "mustChange": "Must change password",
+      "reset": "Reset Password",
+      "suspend": "Suspend Login",
+      "reactivate": "Reactivate Login",
+      "suspendTitle": "Suspend the login of {name}?",
+      "reactivateTitle": "Reactivate the login of {name}?",
+      "suspendHint": "They are signed out immediately. The staff record is unchanged.",
+      "reactivateHint": "They can sign in again.",
+      "loginSuspended": "Login suspended",
+      "loginReactivated": "Login reactivated",
+      "status": {
+        "ACTIVE": "Active",
+        "INVITED": "Invited",
+        "SUSPENDED": "Suspended",
+        "REVOKED": "Removed",
+        "DISABLED": "Disabled"
+      }
+    }
   },
   "students": {
     "title": "Students",
@@ -835,7 +924,9 @@
     },
     "occupation": "Occupation",
     "removeGuardianNote": "The guardian record stays (other children may use it); only this link is removed.",
-    "reasonHint": "At least 5 characters · kept in the history and the audit log."
+    "reasonHint": "At least 5 characters · kept in the history and the audit log.",
+    "myTitle": "My Students",
+    "myHint": "Students in the classes you teach."
   },
   "import": {
     "title": "Import students from CSV",
@@ -1157,7 +1248,19 @@
     "approvals": "Waiting for your approval",
     "pendingConcessions": "{count, plural, =0 {No concession requests} one {# concession request} other {# concession requests}}",
     "review": "Review",
-    "nothing": "Nothing to show for your role yet."
+    "nothing": "Nothing to show for your role yet.",
+    "myClasses": "My classes",
+    "classTeacher": "Class teacher",
+    "studentCount": "{count} students",
+    "attendanceAction": "Attendance",
+    "roll": {
+      "NONE": "Not taken today",
+      "DRAFT": "Draft",
+      "SUBMITTED": "Submitted"
+    },
+    "todayPeriods": "Today’s periods",
+    "noPeriodsToday": "No periods today.",
+    "noTeaching": "You have no classes assigned yet. Ask the school office to add your teaching assignments."
   },
   "reports": {
     "title": "Reports",
@@ -1307,7 +1410,7 @@
   "timetable": {
     "title": "Class routine",
     "section": "Class & section",
-    "mine": "My routine",
+    "mine": "My Schedule",
     "period": "Period",
     "break": "Break",
     "subject": "Subject",
@@ -1499,7 +1602,8 @@
     "passwordHint": "At least 10 characters.",
     "createAndLink": "Create login & continue",
     "signInAndLink": "Sign in & connect",
-    "failed": "Couldn't accept the invitation."
+    "failed": "Couldn't accept the invitation.",
+    "introStaff": "Set up your login to open your classes, routine, attendance and marks."
   },
   "payment": {
     "title": "Online payment",

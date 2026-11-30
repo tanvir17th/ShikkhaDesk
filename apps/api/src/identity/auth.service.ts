@@ -1,3 +1,4 @@
+import { EMPLOYEE_LOGIN } from "@shikkhadesk/shared";
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import type {
@@ -44,8 +45,10 @@ export class AuthService {
    */
   async authenticate(identifier: string, password: string) {
     const input = { identifier, password };
-    const where = input.identifier.includes("@") ? { email: input.identifier } : { phone: input.identifier };
-    const user = await this.db.user.findUnique({ where });
+    const employee = EMPLOYEE_LOGIN.exec(input.identifier);
+    const user = employee
+      ? await this.employeeUser(employee[1]!, employee[2]!)
+      : await this.db.user.findUnique({ where: input.identifier.includes("@") ? { email: input.identifier } : { phone: input.identifier } });
 
     if (!user || !user.passwordHash) {
       await this.passwords.verifyAgainstDummy(input.password);
@@ -76,6 +79,31 @@ export class AuthService {
       throw INVALID();
     }
     return user;
+  }
+
+  /** EMP-00012@school → that school's employee's login (an alias, never a separate credential). */
+  private async employeeUser(employeeNo: string, slug: string) {
+    const e = await this.db.employee.findFirst({ where: { employeeNo, tenant: { slug }, userId: { not: null } }, select: { userId: true } });
+    return e ? this.db.user.findUnique({ where: { id: e.userId! } }) : null;
+  }
+
+  /** Own password change: the current one is required; every OTHER session ends. */
+  async changePassword(userId: string, sessionId: string, current: string, next: string) {
+    const user = await this.db.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, phone: true, passwordHash: true } });
+    // Same lockout counter as sign-in, so a stolen session can't brute-force the password here.
+    const identifier = user.email ?? user.phone;
+    if (!identifier) throw INVALID();
+    await this.authenticate(identifier, current).catch(() => {
+      throw new AppException("VALIDATION_FAILED", "The current password is incorrect.", [{ path: "currentPassword", message: "Incorrect" }]);
+    });
+    if (current === next) throw new AppException("VALIDATION_FAILED", "Choose a different password.", [{ path: "newPassword", message: "Same as the current one" }]);
+    const passwordHash = await this.passwords.hash(next);
+    await this.db.$transaction(async (tx) => {
+      await tx.user.updateMany({ where: { id: userId }, data: { passwordHash, passwordChangedAt: new Date(), mustChangePassword: false, failedLoginCount: 0, lockedUntil: null } });
+      await tx.refreshToken.updateMany({ where: { userId, revokedAt: null, familyId: { not: sessionId } }, data: { revokedAt: new Date(), revokedReason: "password_changed" } });
+      await tx.passwordResetToken.updateMany({ where: { userId, usedAt: null }, data: { usedAt: new Date() } });
+      await this.audit.control({ tenantId: null, action: "auth.password_changed", actorUserId: userId }, tx);
+    });
   }
 
   /**
@@ -209,7 +237,7 @@ export class AuthService {
       if (consumed.count !== 1) throw invalid();
       await tx.user.updateMany({
         where: { id: row.userId },
-        data: { passwordHash, passwordChangedAt: new Date(), failedLoginCount: 0, lockedUntil: null },
+        data: { passwordHash, passwordChangedAt: new Date(), mustChangePassword: false, failedLoginCount: 0, lockedUntil: null },
       });
       await tx.refreshToken.updateMany({ where: { userId: row.userId, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: "password_reset" } });
       await this.audit.control({ tenantId: null, action: "auth.password_reset.completed", actorUserId: row.userId }, tx);
