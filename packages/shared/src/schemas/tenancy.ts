@@ -29,7 +29,27 @@ export const createTenantSchema = z.object({
   planCode: z.string().trim().min(2).max(40),
   timezone: z.string().default("Asia/Dhaka"),
   defaultLocale: z.enum(["en", "bn"]).default("bn"),
-  owner: z.object({ identifier: identifierSchema, fullName: z.string().trim().min(2).max(120) }),
+  owner: z.object({
+    identifier: identifierSchema,
+    fullName: z.string().trim().min(2).max(120),
+    /** New owner accounts only: generate a one-time temporary password (shown once) and activate. */
+    issueTemporaryPassword: z.boolean().default(false),
+  }),
+  /** Optional first institution + campus, created in the same transaction (FR-010 wizard). */
+  institution: z
+    .object({
+      code: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{2,32}$/, "2–32 letters, digits or hyphens"),
+      name: z.string().trim().min(2).max(160),
+      nameBn: z.string().trim().max(160).optional().nullable(),
+      type: z.enum(["SCHOOL", "COLLEGE", "SCHOOL_AND_COLLEGE", "MADRASA", "OTHER"]).default("SCHOOL"),
+      eiin: z.string().trim().regex(/^\d{6}$/, "EIIN is 6 digits").optional().nullable(),
+      campus: z.object({
+        code: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{2,32}$/, "2–32 letters, digits or hyphens"),
+        name: z.string().trim().min(2).max(120),
+        address: z.string().trim().max(300).optional().nullable(),
+      }),
+    })
+    .optional(),
 });
 export type CreateTenantInput = z.infer<typeof createTenantSchema>;
 

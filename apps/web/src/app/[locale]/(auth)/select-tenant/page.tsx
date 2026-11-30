@@ -1,7 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Building2, ChevronRight } from "lucide-react";
+import { Building2, ChevronRight, ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { homeFor } from "@/components/app/nav";
 import { LoadingBlock, toastError } from "@/components/app/page";
@@ -25,6 +26,12 @@ function Picker() {
   const router = useRouter();
   const qc = useQueryClient();
 
+  const platform = !!me?.platformRoles.length;
+  // Nothing to pick: platform staff without memberships belong in the console.
+  useEffect(() => {
+    if (me && platform && !me.memberships.length) router.replace("/platform");
+  }, [me, platform, router]);
+
   const choose = async (tenantId: string) => {
     const res = await fetch("/api/session/switch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tenantId }) });
     if (!res.ok) return toastError((await res.json()).error);
@@ -43,9 +50,23 @@ function Picker() {
       {isLoading ? (
         <LoadingBlock rows={3} />
       ) : !me?.memberships.length ? (
-        <p className="rounded-lg border bg-card p-4 text-sm">{me?.platformRoles.length ? t("platformOnly") : t("noTenants")}</p>
+        platform ? <LoadingBlock rows={1} /> : <p className="rounded-lg border bg-card p-4 text-sm">{t("noTenants")}</p>
       ) : (
         <ul className="space-y-2">
+          {platform && (
+            <li>
+              <button onClick={() => router.replace("/platform")} className="flex w-full items-center gap-3 rounded-xl border border-primary/40 bg-primary/5 p-4 text-left transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+                <span className="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                  <ShieldCheck className="size-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{t("platformConsole")}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{t("platformConsoleHint")}</span>
+                </span>
+                <ChevronRight className="size-4 text-muted-foreground" />
+              </button>
+            </li>
+          )}
           {me.memberships.map((m) => (
             <li key={m.tenantId}>
               <button onClick={() => choose(m.tenantId)} className="flex w-full items-center gap-3 rounded-xl border bg-card p-4 text-left transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">

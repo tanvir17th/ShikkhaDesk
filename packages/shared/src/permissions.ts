@@ -11,6 +11,7 @@ export const PERMISSIONS = {
   "platform.tenants.manage": "Create, activate, suspend and archive tenants (FR-010)",
   "platform.plans.manage": "Manage subscription plans and entitlements (FR-011)",
   "platform.billing.read": "View SaaS subscriptions and invoices",
+  "platform.billing.manage": "Change tenant subscriptions and record SaaS invoices (FR-012 – FR-016)",
   "platform.support.access": "Request time-bound support access (FR-088)",
   "platform.audit.read": "Review platform-level audit events",
   "platform.health.read": "View platform health and operations",

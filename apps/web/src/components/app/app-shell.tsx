@@ -2,7 +2,7 @@
 
 import { Suspense, useState, type ReactNode } from "react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
-import { Check, ChevronsUpDown, LogOut, Menu, Shield } from "lucide-react";
+import { Check, ChevronsUpDown, LogOut, Menu, Shield, ShieldCheck } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { LogoMark, Wordmark } from "@/components/brand/logo";
 import { LangToggle, ThemeSwitcher } from "@/components/shell/controls";
@@ -23,18 +23,18 @@ import { fileUrl } from "@/lib/client/upload";
 import { api } from "@/lib/client/api";
 import { useInstitutionId, useSession } from "@/lib/client/session";
 import { cn } from "@/lib/utils";
-import { APP_NAV, allowed, homeFor } from "./nav";
+import { APP_NAV, PLATFORM_NAV, allowed, homeFor, isPlatformUser } from "./nav";
 import { NotificationBell } from "./notification-bell";
 import { PortalTabs } from "./portal-tabs";
 
 /** Production shell: same visual language as the Phase 1 preview, wired to the real session. */
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, area = "tenant" }: { children: ReactNode; area?: "tenant" | "platform" }) {
   const { me, isLoading } = useSession();
   const perms = new Set(me?.permissions ?? []);
   // Each href once (portal users and staff both get "Notices").
   const seen = new Set<string>();
-  const groups = APP_NAV.map((g) => ({ ...g, items: g.items.filter((i) => allowed(perms, i.permission) && !seen.has(i.href) && seen.add(i.href)) })).filter((g) => g.items.length);
-  const portalUser = perms.has("portal.self") || perms.has("portal.guardian");
+  const groups = (area === "platform" ? PLATFORM_NAV : APP_NAV).map((g) => ({ ...g, items: g.items.filter((i) => allowed(perms, i.permission) && !seen.has(i.href) && seen.add(i.href)) })).filter((g) => g.items.length);
+  const portalUser = area === "tenant" && (perms.has("portal.self") || perms.has("portal.guardian"));
   const [open, setOpen] = useState(false);
 
   // usePathname() is request-time data on dynamic routes → keep it inside Suspense so the
@@ -48,7 +48,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-dvh overflow-hidden bg-background print:block print:h-auto print:overflow-visible">
       <aside className="hidden w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar lg:flex print:hidden" aria-label="Primary">
-        <Brand />
+        <Brand area={area} />
         {nav}
         <p className="border-t border-sidebar-border px-4 py-3 text-[11px] text-muted-foreground">Powered by ShikkhaDesk</p>
       </aside>
@@ -64,17 +64,17 @@ export function AppShell({ children }: { children: ReactNode }) {
               <SheetHeader className="sr-only">
                 <SheetTitle>Navigation</SheetTitle>
               </SheetHeader>
-              <Brand />
+              <Brand area={area} />
               {nav}
             </SheetContent>
           </Sheet>
-          <TenantSwitcher />
+          <TenantSwitcher area={area} />
           <div className="ml-auto flex items-center gap-1.5">
             <Suspense fallback={<div className="h-8 w-[5.5rem] rounded-lg border" />}>
               <LangToggle />
             </Suspense>
             <ThemeSwitcher />
-            {me?.activeTenantId && <NotificationBell />}
+            {area === "tenant" && me?.activeTenantId && <NotificationBell />}
             <UserMenu name={me?.user.fullName} />
           </div>
         </header>
@@ -91,7 +91,23 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-function Brand() {
+function Brand({ area }: { area: "tenant" | "platform" }) {
+  const t = useTranslations();
+  if (area === "platform") {
+    return (
+      <div className="flex h-14 items-center gap-2.5 border-b border-sidebar-border px-4">
+        <LogoMark className="size-8" />
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold">ShikkhaDesk</span>
+          <span className="block truncate text-[11px] text-muted-foreground">{t("platform.console")}</span>
+        </span>
+      </div>
+    );
+  }
+  return <TenantBrand />;
+}
+
+function TenantBrand() {
   const { institution } = useInstitutionId();
   const { me } = useSession();
   const logo = useQuery({
@@ -166,38 +182,60 @@ function SidebarNav({ groups, onNavigate, loading }: { groups: typeof APP_NAV; o
   );
 }
 
-function TenantSwitcher() {
+/**
+ * Workspace switcher: the tenants the user belongs to and — for platform staff — the SaaS
+ * console. Shown whenever there is somewhere else to go.
+ */
+function TenantSwitcher({ area }: { area: "tenant" | "platform" }) {
   const t = useTranslations();
   const locale = useLocale();
+  const router = useRouter();
   const { me } = useSession();
   const qc = useQueryClient();
-  if (!me || me.memberships.length < 2) return null;
+  if (!me) return null;
+  const platform = isPlatformUser(me.permissions);
+  if (me.memberships.length < (platform ? 1 : 2)) return null;
   const current = me.memberships.find((m) => m.tenantId === me.activeTenantId);
   const switchTo = async (tenantId: string) => {
-    const res = await fetch("/api/session/switch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tenantId }) });
-    if (!res.ok) return;
+    if (tenantId !== me.activeTenantId) {
+      const res = await fetch("/api/session/switch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tenantId }) });
+      if (!res.ok) return;
+    }
     const fresh = await api<{ permissions: string[] }>("auth/me");
     qc.clear();
     // Full navigation on purpose: no cached query, context or component state from the
-    // previous tenant can survive into the next one.
+    // previous workspace can survive into the next one.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign(`/${locale}${homeFor(new Set(fresh.permissions))}`);
   };
+  const label = area === "platform" ? t("platform.console") : (current?.tenantName ?? t("auth.selectTenant"));
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="sm" className="max-w-60 gap-2 px-2">
-          <Shield className="size-4 text-primary" />
-          <span className="truncate font-medium">{current?.tenantName ?? t("auth.selectTenant")}</span>
+          {area === "platform" ? <ShieldCheck className="size-4 text-primary" /> : <Shield className="size-4 text-primary" />}
+          <span className="truncate font-medium">{label}</span>
           <ChevronsUpDown className="size-3.5 opacity-60" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-64">
+        {platform && (
+          <>
+            <DropdownMenuItem onSelect={() => router.push("/platform")}>
+              <Check className={cn("size-4", area === "platform" ? "opacity-100" : "opacity-0")} />
+              <span className="flex flex-col">
+                <span>{t("platform.console")}</span>
+                <span className="text-xs text-muted-foreground">{t("platform.consoleHint")}</span>
+              </span>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
         <DropdownMenuLabel>{t("topbar.switchTenant")}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {me.memberships.map((m) => (
           <DropdownMenuItem key={m.tenantId} onSelect={() => switchTo(m.tenantId)}>
-            <Check className={cn("size-4", m.tenantId === me.activeTenantId ? "opacity-100" : "opacity-0")} />
+            <Check className={cn("size-4", area === "tenant" && m.tenantId === me.activeTenantId ? "opacity-100" : "opacity-0")} />
             <span className="flex flex-col">
               <span>{m.tenantName}</span>
               <span className="text-xs text-muted-foreground">{m.roles.map((r) => r.roleKey.replaceAll("_", " ").toLowerCase()).join(", ")}</span>

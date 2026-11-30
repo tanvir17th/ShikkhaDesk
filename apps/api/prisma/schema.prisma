@@ -182,6 +182,7 @@ model Tenant {
   // Phase 8
   portalInvitations     PortalInvitation[]
   pushDevices           PushDevice[]
+  supportGrants         SupportAccessGrant[]
 
   @@map("tenants")
 }
@@ -2248,4 +2249,39 @@ model PushDevice {
   @@unique([tenantId, userId, token])
   @@index([tenantId, userId])
   @@map("push_devices")
+}
+
+// ════════════════════════════════════════════════════════════════════════════════
+// Phase 9 — platform console: controlled support access (FR-088)
+// ════════════════════════════════════════════════════════════════════════════════
+
+enum SupportGrantStatus {
+  PENDING
+  ACTIVE
+  DENIED
+  REVOKED
+}
+
+/// A time-bound, reason-logged window in which platform staff may view one tenant's
+/// operational data (read-only, in the console). Control-plane only: the tenant data-plane role
+/// has no access. Every request, decision and view is in audit_logs under the tenant.
+model SupportAccessGrant {
+  id              String             @id @default(uuid(7)) @db.Uuid
+  tenantId        String             @map("tenant_id") @db.Uuid
+  requestedById   String             @map("requested_by_id") @db.Uuid
+  reason          String             @db.VarChar(500)
+  durationMinutes Int                @map("duration_minutes")
+  status          SupportGrantStatus @default(PENDING)
+  decidedById     String?            @map("decided_by_id") @db.Uuid
+  decidedAt       DateTime?          @map("decided_at") @db.Timestamptz(3)
+  decisionNote    String?            @map("decision_note") @db.VarChar(500)
+  expiresAt       DateTime?          @map("expires_at") @db.Timestamptz(3)
+  revokedAt       DateTime?          @map("revoked_at") @db.Timestamptz(3)
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([requestedById, status])
+  @@map("support_access_grants")
 }

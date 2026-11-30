@@ -51,7 +51,13 @@
     "portalResults": "Results",
     "portalFees": "Fees",
     "portalNotices": "Notices",
-    "timetableSetup": "Bell schedule & rooms"
+    "timetableSetup": "Bell schedule & rooms",
+    "platformDashboard": "Overview",
+    "platformTenants": "Tenants",
+    "platformPlans": "Plans",
+    "platformSubscriptions": "Subscriptions & invoices",
+    "platformSupport": "Support access",
+    "platformAudit": "Audit log"
   },
   "group": {
     "overview": "Overview",
@@ -61,7 +67,8 @@
     "engage": "Engagement",
     "admin": "Administration",
     "platform": "Platform",
-    "portal": "My school"
+    "portal": "My school",
+    "platformBilling": "SaaS billing"
   },
   "topbar": {
     "search": "Search students, invoices, staff…",
@@ -84,7 +91,322 @@
     "end": "End session"
   },
   "platform": {
-    "badge": "PLATFORM"
+    "badge": "PLATFORM",
+    "console": "Platform console",
+    "consoleHint": "SaaS administration",
+    "noAccess": "The platform console is only for ShikkhaDesk platform staff.",
+    "status": {
+      "tenant": {
+        "TRIAL": "Trial",
+        "ACTIVE": "Active",
+        "GRACE": "Grace period",
+        "SUSPENDED": "Suspended",
+        "ARCHIVED": "Archived"
+      },
+      "subscription": {
+        "TRIALING": "Trialing",
+        "ACTIVE": "Active",
+        "PAST_DUE": "Past due",
+        "GRACE": "Grace",
+        "CANCELED": "Canceled",
+        "EXPIRED": "Expired"
+      },
+      "invoice": {
+        "DRAFT": "Draft",
+        "OPEN": "Open",
+        "PAID": "Paid",
+        "VOID": "Void",
+        "UNCOLLECTIBLE": "Uncollectible"
+      },
+      "support": {
+        "PENDING": "Pending",
+        "ACTIVE": "Active",
+        "DENIED": "Denied",
+        "REVOKED": "Revoked",
+        "EXPIRED": "Expired"
+      }
+    },
+    "dashboard": {
+      "title": "Platform overview",
+      "description": "Every tenant, subscription and platform event at a glance.",
+      "tenants": "Tenants",
+      "activeStudents": "Active students",
+      "institutions": "{n} institutions",
+      "mrr": "Monthly recurring revenue",
+      "mrrHint": "Paying subscriptions, yearly ÷ 12",
+      "openInvoices": "Open SaaS invoices",
+      "byPlan": "Live subscriptions by plan",
+      "trialsEnding": "{n} trials end in the next 14 days",
+      "pendingSupport": "{n} support requests waiting",
+      "recent": "Recent platform events",
+      "allEvents": "Full audit log"
+    },
+    "tenants": {
+      "title": "Tenants",
+      "description": "Schools and colleges on ShikkhaDesk (FR-010).",
+      "create": "Create tenant",
+      "search": "Search name or subdomain",
+      "statusFilter": "Status",
+      "allStatuses": "All statuses",
+      "none": "No tenants match.",
+      "open": "Open {name}",
+      "col": {
+        "name": "Tenant",
+        "institutions": "Institutions",
+        "students": "Active students",
+        "plan": "Plan",
+        "status": "Status",
+        "created": "Created"
+      }
+    },
+    "wizard": {
+      "title": "Create tenant",
+      "step": "Step {n} of {of}",
+      "steps": {
+        "0": "School & plan",
+        "1": "First institution & campus",
+        "2": "Owner account"
+      },
+      "schoolName": "Tenant (organisation) name",
+      "subdomain": "Subdomain",
+      "plan": "Plan",
+      "language": "Default language",
+      "trialHint": "New tenants start with a 30-day trial of the chosen plan.",
+      "withInstitution": "Also create the first institution and campus",
+      "instCode": "Institution code",
+      "instType": "Type",
+      "instName": "Institution name",
+      "instNameBn": "Name in Bangla",
+      "campusCode": "Campus code",
+      "campusName": "Campus name",
+      "ownerName": "Owner's full name",
+      "ownerId": "Owner's e-mail or mobile",
+      "issueTemp": "Create a one-time temporary password",
+      "issueTempHint": "For a NEW account: the owner can sign in at once. Shown only on the next screen. Existing accounts keep their password.",
+      "back": "Back",
+      "next": "Next",
+      "create": "Create tenant",
+      "close": "Close",
+      "openTenant": "Open tenant",
+      "doneTitle": "Tenant created",
+      "doneHint": "The tenant, its roles, trial subscription and owner were created together.",
+      "tempPassword": "Owner's temporary password",
+      "tempOnce": "Copy it now and share it privately — it can't be shown again.",
+      "existingOwner": "The owner already had a ShikkhaDesk account and can sign in with it.",
+      "invitedOwner": "The owner was invited; they need a password set before signing in."
+    },
+    "detail": {
+      "back": "Tenants",
+      "students": "Active students",
+      "members": "Members",
+      "institutions": "Institutions",
+      "created": "Created",
+      "subscription": "Subscription",
+      "change": "Change",
+      "invoice": "Invoice",
+      "invoices": "SaaS invoices",
+      "noInstitutions": "No institutions yet.",
+      "campuses": "{n} campuses",
+      "statusChanged": "Tenant status changed",
+      "actions": {
+        "activate": "Activate",
+        "grace": "Start grace period",
+        "suspend": "Suspend",
+        "archive": "Archive"
+      },
+      "confirm": {
+        "activate": "Activate {name}?",
+        "grace": "Put {name} in grace?",
+        "suspend": "Suspend {name}?",
+        "archive": "Archive {name}?"
+      },
+      "impact": {
+        "activate": "Members regain full access.",
+        "grace": "The school keeps working while billing is sorted out.",
+        "suspend": "Every member is signed out immediately and can't sign in; open support windows close. Data is kept.",
+        "archive": "Final: the tenant can't be reactivated. Everyone is signed out; data is retained for records."
+      },
+      "supportTitle": "Support access (FR-088)",
+      "supportLocked": "Members and the school's own audit trail are visible only during an approved, time-limited support window. Every view is logged under the tenant.",
+      "supportOpen": "Support window open until {time}. This view is logged.",
+      "membersTitle": "Members",
+      "tenantAudit": "Recent tenant events"
+    },
+    "subs": {
+      "title": "Subscriptions & invoices",
+      "description": "Plans in use, seats, renewals and the platform's own invoices — separate from student fees.",
+      "tab": "Subscriptions",
+      "plan": "Plan",
+      "status": "Status",
+      "renewsOn": "Renews on",
+      "trialEnds": "Trial ends",
+      "graceEnds": "Grace ends",
+      "seats": "Student seats",
+      "trial": "Trial",
+      "grace": "Grace",
+      "reason": "Reason (logged)",
+      "editTitle": "Change subscription · {tenant}",
+      "editHint": "Changing the plan re-applies its entitlements immediately. Every change is audited with your reason.",
+      "saved": "Subscription updated",
+      "save": "Save",
+      "cancel": "Cancel",
+      "col": {
+        "tenant": "Tenant",
+        "plan": "Plan",
+        "status": "Status",
+        "seats": "Seats",
+        "renewsOn": "Renews",
+        "trialGrace": "Trial / grace"
+      }
+    },
+    "invoices": {
+      "tab": "SaaS invoices",
+      "none": "No SaaS invoices yet.",
+      "statusFilter": "Status",
+      "allStatuses": "All statuses",
+      "newTitle": "New invoice · {tenant}",
+      "newHint": "A SaaS invoice to the tenant for its subscription (never a student fee).",
+      "periodStart": "Period from",
+      "periodEnd": "Period to",
+      "amount": "Amount ({currency})",
+      "tax": "VAT / tax ({currency})",
+      "due": "Due date",
+      "issueNow": "Issue now",
+      "create": "Create invoice",
+      "cancel": "Cancel",
+      "created": "Invoice {number} created",
+      "badAmount": "Enter amounts like 12500 or 12500.50",
+      "updated": "Invoice {number} updated",
+      "actions": "Actions",
+      "action": {
+        "issue": "Issue",
+        "pay": "Record payment",
+        "void": "Void",
+        "uncollectible": "Write off"
+      },
+      "payHint": "Enter the bank / gateway reference of the payment received.",
+      "reasonHint": "A reason is required and logged.",
+      "providerRef": "Payment reference",
+      "reason": "Reason",
+      "paidOn": "Paid",
+      "col": {
+        "number": "Invoice",
+        "tenant": "Tenant",
+        "period": "Period",
+        "total": "Total",
+        "due": "Due / paid",
+        "status": "Status"
+      }
+    },
+    "plans": {
+      "title": "Plans & entitlements",
+      "description": "What tenants can buy: price, seat limits and modules (FR-011, FR-014).",
+      "new": "New plan",
+      "edit": "Edit {name}",
+      "inactive": "Not for sale",
+      "interval": {
+        "MONTHLY": "month",
+        "YEARLY": "year"
+      },
+      "maxStudents": "Student seats",
+      "maxCampuses": "Campuses",
+      "subscriptions": "Subscriptions",
+      "unlimited": "Unlimited",
+      "modules": "Modules",
+      "dialogHint": "Prices are stored in minor units (paisa / cents) — never floating point.",
+      "code": "Code",
+      "name": "Name",
+      "price": "Price",
+      "currency": "Currency",
+      "billing": "Billed per",
+      "blankUnlimited": "Leave blank for unlimited",
+      "activeForSale": "Available for new subscriptions",
+      "applyExisting": "Apply the new limits and modules to existing subscriptions",
+      "applyExistingHint": "Otherwise current subscribers keep what they bought until their plan changes.",
+      "applied": "Applied to {n} subscriptions",
+      "saved": "Plan saved",
+      "badPrice": "Enter a price like 24000 or 24000.50",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "features": {
+      "attendance": "Attendance",
+      "exams": "Exams & results",
+      "fees": "Fees",
+      "timetable": "Timetable",
+      "admissions": "Admissions",
+      "portals": "Student & guardian portals",
+      "reports": "Reports",
+      "exports": "Large exports",
+      "sms": "SMS",
+      "push": "Push notifications",
+      "api": "API access",
+      "sso": "Single sign-on"
+    },
+    "support": {
+      "title": "Support access",
+      "description": "Time-bound, reason-logged windows into one tenant (FR-088). No impersonation; every view is audited.",
+      "request": "Request access",
+      "none": "No support requests yet.",
+      "requestTitle": "Support access · {tenant}",
+      "requestHint": "A super admin approves operators' requests; a super admin's own request opens at once and is recorded as self-approved.",
+      "reason": "Reason",
+      "reasonHint": "Ticket number and what you need to check (logged, visible to the school).",
+      "duration": "Duration",
+      "minutes": "{n} minutes",
+      "hours": "{n} hours",
+      "submit": "Submit request",
+      "cancel": "Cancel",
+      "requested": "Request sent for approval",
+      "grantedNow": "Support window opened",
+      "requestedBy": "Requested by {name} · {time}",
+      "decidedBy": "decided by {name} · {time}",
+      "until": "until {time}",
+      "approve": "Approve",
+      "deny": "Deny",
+      "revoke": "Revoke",
+      "open": "Open tenant",
+      "done": {
+        "approve": "Access approved",
+        "deny": "Request denied",
+        "revoke": "Access revoked"
+      },
+      "policy": "Windows close automatically. Suspending or archiving a tenant revokes them.",
+      "pickTenant": "Which tenant?",
+      "tenant": "Tenant",
+      "continue": "Continue"
+    },
+    "audit": {
+      "title": "Audit log",
+      "description": "Platform-wide security and administrative events. Append-only.",
+      "scope": "Scope",
+      "scopeAll": "All events",
+      "scopePlatform": "Platform actions",
+      "tenant": "Tenant",
+      "anyTenant": "Any tenant",
+      "actor": "Actor",
+      "anyActor": "Anyone",
+      "action": "Action contains",
+      "from": "From",
+      "to": "To",
+      "view": "View",
+      "actors": {
+        "USER": "School user",
+        "PLATFORM_USER": "Platform staff",
+        "SYSTEM": "System"
+      },
+      "pageOf": "Page {page} of {pages} · {total} events",
+      "prev": "Previous page",
+      "next": "Next page",
+      "col": {
+        "time": "Time",
+        "action": "Action",
+        "actor": "Actor",
+        "tenant": "Tenant",
+        "target": "Target",
+        "details": "Details"
+      }
+    }
   },
   "attendance": {
     "title": "Take attendance",
@@ -253,7 +575,9 @@
     "selectTenant": "Choose an institution",
     "selectTenantHint": "You have access to more than one. You can switch any time from the top bar.",
     "noTenants": "Your account isn’t linked to any active institution yet.",
-    "platformOnly": "Platform console screens arrive in a later release."
+    "platformOnly": "Platform console screens arrive in a later release.",
+    "platformConsole": "Platform console",
+    "platformConsoleHint": "Manage tenants, plans, billing and support"
   },
   "institution": {
     "title": "Institution settings",

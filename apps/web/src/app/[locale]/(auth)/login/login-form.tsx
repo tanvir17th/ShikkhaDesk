@@ -39,7 +39,8 @@ export function LoginForm() {
       }
       const s = body as Omit<SessionResponse, "accessToken" | "refreshToken">;
       const next = params.get("next");
-      if (!s.activeTenantId) return router.replace("/select-tenant");
+      // Platform staff with no school workspace go straight to the SaaS console.
+      if (!s.activeTenantId) return router.replace(s.platformRoles.length && !s.memberships.length ? "/platform" : "/select-tenant");
       if (next && /^\/(bn|en)\//.test(next)) return window.location.assign(next);
       const me = await fetch("/api/bff/auth/me").then((r) => r.json());
       router.replace(homeFor(new Set(me.permissions)));

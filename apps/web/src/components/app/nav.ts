@@ -1,4 +1,4 @@
-import { Bell, CalendarClock, Clock3, CalendarDays, ClipboardList, Home, Megaphone, Trophy, Wallet, BadgePercent, BarChart3, BookOpen, Building2, CalendarRange, ClipboardCheck, FileSpreadsheet, FileText, GraduationCap, HandCoins, LayoutDashboard, Layers, NotebookPen, ReceiptText, Settings2, Upload, Users, type LucideIcon } from "lucide-react";
+import { Bell, CalendarClock, Clock3, LifeBuoy, ScrollText, CalendarDays, ClipboardList, Home, Megaphone, Trophy, Wallet, BadgePercent, BarChart3, BookOpen, Building2, CalendarRange, ClipboardCheck, FileSpreadsheet, FileText, GraduationCap, HandCoins, LayoutDashboard, Layers, NotebookPen, ReceiptText, Settings2, Upload, Users, type LucideIcon } from "lucide-react";
 import type { Permission } from "@shikkhadesk/shared";
 
 export interface AppNavItem {
@@ -7,14 +7,15 @@ export interface AppNavItem {
     | "nav.takeAttendance" | "nav.attendanceSummary" | "nav.examsResults"
     | "nav.dashboard" | "nav.collect" | "nav.invoices" | "nav.payments" | "nav.concessions" | "nav.feeSetup" | "nav.reports"
     | "nav.admissions" | "nav.timetable" | "nav.timetableSetup" | "nav.notices"
-    | "nav.portalHome" | "nav.portalTimetable" | "nav.portalAttendance" | "nav.portalResults" | "nav.portalFees" | "nav.portalNotices";
+    | "nav.portalHome" | "nav.portalTimetable" | "nav.portalAttendance" | "nav.portalResults" | "nav.portalFees" | "nav.portalNotices"
+    | "nav.platformDashboard" | "nav.platformTenants" | "nav.platformPlans" | "nav.platformSubscriptions" | "nav.platformSupport" | "nav.platformAudit";
   href: string;
   icon: LucideIcon;
   /** Shown when the user holds ANY of these. */
   permission: Permission | Permission[];
 }
 export interface AppNavGroup {
-  key: "group.people" | "group.academic" | "group.admin" | "nav.assessment" | "group.overview" | "group.finance" | "group.portal";
+  key: "group.people" | "group.academic" | "group.admin" | "nav.assessment" | "group.overview" | "group.finance" | "group.portal" | "group.platform" | "group.platformBilling";
   items: AppNavItem[];
 }
 
@@ -87,10 +88,34 @@ export const APP_NAV: AppNavGroup[] = [
   },
 ];
 
+/** SaaS console (SRS 5.2) — platform permissions only, never tenant ones. */
+export const PLATFORM_NAV: AppNavGroup[] = [
+  {
+    key: "group.platform",
+    items: [
+      { key: "nav.platformDashboard", href: "/platform", icon: LayoutDashboard, permission: "platform.tenants.read" },
+      { key: "nav.platformTenants", href: "/platform/tenants", icon: Building2, permission: "platform.tenants.read" },
+      { key: "nav.platformSupport", href: "/platform/support", icon: LifeBuoy, permission: "platform.support.access" },
+      { key: "nav.platformAudit", href: "/platform/audit-logs", icon: ScrollText, permission: "platform.audit.read" },
+    ],
+  },
+  {
+    key: "group.platformBilling",
+    items: [
+      { key: "nav.platformPlans", href: "/platform/plans", icon: Layers, permission: "platform.billing.read" },
+      { key: "nav.platformSubscriptions", href: "/platform/subscriptions", icon: ReceiptText, permission: "platform.billing.read" },
+    ],
+  },
+];
+
 export const allowed = (permissions: Set<string>, need: Permission | Permission[]) => (Array.isArray(need) ? need.some((p) => permissions.has(p)) : permissions.has(need));
 
 /** First page the user can actually open. */
 export function homeFor(permissions: Set<string>) {
   for (const g of APP_NAV) for (const i of g.items) if (allowed(permissions, i.permission)) return i.href;
+  // Platform staff without a tenant workspace land in the console.
+  if ([...permissions].some((p) => p.startsWith("platform."))) return "/platform";
   return "/select-tenant";
 }
+
+export const isPlatformUser = (permissions: Iterable<string>) => [...permissions].some((p) => p.startsWith("platform."));

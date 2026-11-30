@@ -14,10 +14,12 @@ test.describe("tenant isolation (AC-01/02)", () => {
     await expect(page.getByText(s!.full_name)).toHaveCount(0);
   });
 
-  test("the BFF refuses non-tenant API paths and cross-site calls", async ({ page, request }) => {
+  test("the BFF refuses unknown API paths, platform calls from tenant users and cross-site calls", async ({ page, request }) => {
     await signIn(page, "principal@dhaka-ideal.test");
+    expect((await page.request.get("/api/bff/public/receipts/X")).status()).toBe(404);
+    // Platform routes are relayed, but the API refuses a tenant owner (platform permissions only).
     const platform = await page.request.get("/api/bff/platform/tenants");
-    expect(platform.status()).toBe(404);
+    expect(platform.status()).toBe(403);
     const crossSite = await request.post("/api/bff/tenant/announcements", { headers: { origin: "https://evil.example" }, data: {} });
     expect(crossSite.status()).toBe(403);
   });

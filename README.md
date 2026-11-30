@@ -55,6 +55,19 @@ Seeded logins all use `ShikkhaDesk@2026!` (dev only):
 | headmaster@ctg-model.test | Chattogram Model School | TENANT_OWNER |
 | 01911000301 (mobile) | Chattogram Model School | GUARDIAN |
 
+## Phase 9 — SaaS platform console (`/platform`, SRS 5.2)
+
+| Item | What shipped |
+| --- | --- |
+| Routing | Platform staff without a school workspace land on **`/platform`** after login (no more "choose an institution"). Staff who also belong to schools see a **Platform console** entry in the tenant picker and in the top-bar workspace switcher, and can switch both ways. The BFF relays `platform/*`; the API accepts only platform permissions there. |
+| Dashboard (§12) | Tenants by status, institutions, active students across tenants, live subscriptions by plan, MRR (paying subscriptions, per currency), open SaaS invoices, trials ending in 14 days, pending support requests, recent platform events. |
+| Tenants (FR-010) | Searchable / filterable table (institutions, active students, plan, status, created). **Create tenant** wizard: tenant + system roles + trial subscription + first institution & campus + owner in one transaction, optional one-time temporary password (shown once, never stored or logged). Lifecycle `Activate / Grace / Suspend / Archive` with enforced transitions (ARCHIVED is final), mandatory reason, audit; suspend/archive signs everyone out and closes support windows. |
+| Plans & subscriptions (FR-011 – FR-016) | Plans in BDT or USD (minor units), monthly/yearly, seat & campus limits, module entitlements; edits can be re-applied to live subscriptions. Change a tenant's plan (entitlements re-materialised), status, renewal, trial and grace dates — reason required, audited. **SaaS invoices** with their own `SINV-YYYY-NNNNNN` sequence and DRAFT → OPEN → PAID / VOID / UNCOLLECTIBLE lifecycle (race-safe), entirely separate from student fee ledgers (BR-008). |
+| Support access (FR-088) | Time-bound (15 min – 8 h), reason-logged windows into one tenant: operators request, a *different* super admin approves/denies; a super admin's own request is self-approved and recorded as such. Read-only and in-console (members + the tenant's audit trail; no impersonation). Every request, decision and view is audited **under the tenant**. Windows expire on their own; revocable. |
+| Audit log | Platform-wide security & administrative events with scope / tenant / actor / action / date filters and pagination. |
+
+New permission `platform.billing.manage` (super admin). Table `support_access_grants` is control-plane only (RLS forced, no tenant policy).
+
 ## Phase 8 — bell schedule & rooms, portal invitations, online payment, SMS / push
 
 | Item | What shipped |

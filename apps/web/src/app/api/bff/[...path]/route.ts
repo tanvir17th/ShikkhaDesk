@@ -2,9 +2,10 @@ import { callApiAsUser, isSameOrigin } from "@/lib/server/session";
 
 /**
  * Backend-for-frontend relay: browser → /api/bff/<path> → API /<path> with the user's
- * token attached server-side. Only tenant/auth/me routes are relayed.
+ * token attached server-side. Only tenant/, platform/ and auth/me routes are relayed; the
+ * API still decides (platform/* needs platform permissions, never a tenant role).
  */
-const ALLOWED = /^(tenant\/|auth\/me$)/;
+const ALLOWED = /^(tenant\/|platform\/|auth\/me$)/;
 
 async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }) {
   const { path } = await ctx.params;
