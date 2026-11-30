@@ -1,6 +1,7 @@
 import { Module, StandardSchemaValidationPipe } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_PIPE } from "@nestjs/core";
-import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { ThrottlerModule } from "@nestjs/throttler";
+import { ClientIpThrottlerGuard } from "./common/client-ip.js";
 import { PermissionsGuard } from "./authz/permissions.guard.js";
 import { AllExceptionsFilter } from "./common/http-exception.filter.js";
 import { ConfigModule } from "./config/config.module.js";
@@ -64,7 +65,7 @@ import { PdfModule } from "./pdf/documents.service.js";
     // Nest 12 validates @Body({ schema }) etc. with any Standard Schema — our shared Zod schemas.
     { provide: APP_PIPE, useValue: new StandardSchemaValidationPipe({ transform: true }) },
     // Guard order matters: rate limit → authenticate → authorize (deny by default).
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: ClientIpThrottlerGuard },
     { provide: APP_GUARD, useExisting: AuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
   ],

@@ -12,7 +12,9 @@ export function configureApp(app: INestApplication) {
   // CSV imports arrive as JSON text (≤ 2 MB of CSV); everything else is far smaller.
   (app as unknown as { useBodyParser: (t: string, o: object) => void }).useBodyParser("json", { limit: "3mb" });
   app.enableCors({ origin: env.CORS_ORIGINS, credentials: true, maxAge: 600 });
-  const correlation = new CorrelationMiddleware();
+  // Behind a platform load balancer (Railway / Render) req.ip should be the caller, not the proxy.
+  if (env.TRUST_PROXY_HOPS > 0) (app as unknown as { set: (k: string, v: unknown) => void }).set("trust proxy", env.TRUST_PROXY_HOPS);
+  const correlation = new CorrelationMiddleware(env.BFF_SHARED_SECRET);
   app.use(correlation.use.bind(correlation));
   app.setGlobalPrefix("api");
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" });

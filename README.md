@@ -20,6 +20,8 @@ packages/
 
 ## Getting started
 
+> Deploying to the cloud (Vercel + Railway/Render + Neon + Upstash + R2)? See **[DEPLOYMENT.md](DEPLOYMENT.md)**.
+
 ```bash
 pnpm install
 cp apps/api/.env.example apps/api/.env   # then set JWT_ACCESS_SECRET
@@ -38,6 +40,7 @@ API docs (non-production only): http://localhost:4000/api/docs
 | `pnpm test` | unit tests + API integration tests (each run creates, migrates, seeds and drops its **own** throwaway database) |
 | `pnpm typecheck && pnpm lint` | all packages, including API tests |
 | `pnpm e2e` | Playwright browser tests (needs a migrated + seeded DB; reuses running servers — start the API with `THROTTLE_DISABLED=true` or the login limiter trips) |
+| `pnpm db:deploy` | production release: create DB roles → migrate → verify grants → demo seed if `SEED_DEMO=true` (never destructive) |
 | `pnpm --filter @shikkhadesk/api db:reset` | wipe and re-migrate the **dev** DB (run it yourself — Prisma blocks AI agents from resetting databases) |
 
 Seeded logins all use `ShikkhaDesk@2026!` (dev only):
@@ -211,14 +214,13 @@ A test fails if any table with `tenant_id` lacks forced RLS.
 - Password-reset and invite-acceptance screens (API is ready).
 - Malware scanning adapter for uploads (files are marked `NOT_SCANNED` until one exists).
 - Section transfers within a year and roll re-numbering tools.
-- Redis-backed rate limiting + principal cache before running more than one API instance.
+- Redis-backed rate limiting + principal cache before running more than one API instance (limits are per visitor via `BFF_SHARED_SECRET`, but in-memory per instance).
 - Real SMS / e-mail gateway adapters behind `MessageProvider` (Phase 7 ships the mock + delivery log); reuse them for `NotificationPort`.
 - Replace the placeholder logo SVG (`apps/web/src/components/brand/logo.tsx`) with the official vector.
 - Server-side tenant resolution from subdomain → inline `tenantThemeCss()` in `<head>`.
 - Prisma 7.10's pg adapter logs a harmless `pg` deprecation warning for nested reads inside transactions (upstream).
 - PWA manifest + service worker for the teacher workspace.
 - Real gateway adapters (bKash / Nagad / SSLCommerz) behind `PaymentGateway`; the sandbox keeps its state in memory (single instance).
-- Public receipt verification is rate-limited per caller IP; behind the web relay that is the web server's IP — set `trust proxy` and forward the client IP before production.
 - Online fee payment from the portals (gateway initiation is staff-only today).
 - Portal login invitations: linking a student or guardian record to a login is a seed or admin action; a self-service invite flow is next.
 - Absence alerts for attendance *corrections* to ABSENT after submission, and a delivery-log viewer for admins.

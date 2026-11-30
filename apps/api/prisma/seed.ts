@@ -15,11 +15,22 @@ import { seedAssessments } from "./seed-assessments.js";
 import { seedFinance } from "./seed-finance.js";
 import { seedPhase6 } from "./seed-phase6.js";
 
-export const SEED_PASSWORD = "ShikkhaDesk@2026!";
+/**
+ * Dev/test: the documented password. A live DEMO deployment must opt in explicitly
+ * (SEED_DEMO=true) AND choose its own password (SEED_DEMO_PASSWORD) — the public dev password
+ * is never used on the internet. Layers only insert what is missing: never wipes data.
+ */
+const production = process.env.NODE_ENV === "production";
+const demo = process.env.SEED_DEMO === "true";
+export const SEED_PASSWORD = process.env.SEED_DEMO_PASSWORD || "ShikkhaDesk@2026!";
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is required");
-if (process.env.NODE_ENV === "production") throw new Error("Refusing to seed a production database");
+if (production && !demo) throw new Error("Refusing to seed a production database (set SEED_DEMO=true for a demo deployment)");
+if (production && (!process.env.SEED_DEMO_PASSWORD || process.env.SEED_DEMO_PASSWORD.length < 12)) {
+  throw new Error("SEED_DEMO_PASSWORD (12+ characters) is required to seed demo accounts in production");
+}
+const SUPER_ADMIN_EMAIL = process.env.SEED_SUPERADMIN_EMAIL || "superadmin@shikkhadesk.test";
 
 const db = createControlClient(url);
 const passwords = new PasswordService();
@@ -47,7 +58,7 @@ async function seedIdentity() {
   });
 
   // ── Platform staff ────────────────────────────────────────────────────────
-  const superAdmin = await db.user.create({ data: { email: "superadmin@shikkhadesk.test", fullName: "Platform Super Admin", passwordHash: hash } });
+  const superAdmin = await db.user.create({ data: { email: SUPER_ADMIN_EMAIL, fullName: "Platform Super Admin", passwordHash: hash } });
   await db.platformRoleAssignment.create({ data: { userId: superAdmin.id, role: "SAAS_SUPER_ADMIN" } });
   const support = await db.user.create({ data: { email: "support@shikkhadesk.test", fullName: "Support Operator", passwordHash: hash } });
   await db.platformRoleAssignment.create({ data: { userId: support.id, role: "SAAS_SUPPORT_OPERATOR" } });
@@ -140,9 +151,9 @@ async function seedIdentity() {
     },
   });
 
-  console.log("\nSeeded ShikkhaDesk (dev password for every account: %s)\n", SEED_PASSWORD);
+  console.log(production ? "\nSeeded ShikkhaDesk demo (password for every account: the SEED_DEMO_PASSWORD you set)\n" : `\nSeeded ShikkhaDesk (dev password for every account: ${SEED_PASSWORD})\n`);
   console.table([
-    { login: "superadmin@shikkhadesk.test", tenant: "—", roles: "SAAS_SUPER_ADMIN" },
+    { login: SUPER_ADMIN_EMAIL, tenant: "—", roles: "SAAS_SUPER_ADMIN" },
     { login: "support@shikkhadesk.test", tenant: "—", roles: "SAAS_SUPPORT_OPERATOR" },
     { login: "principal@dhaka-ideal.test", tenant: "dhaka-ideal", roles: "TENANT_OWNER" },
     { login: "admin@dhaka-ideal.test", tenant: "dhaka-ideal", roles: "INSTITUTION_ADMIN @ DIC" },

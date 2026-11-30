@@ -23,6 +23,8 @@ export function redisOptions(url: string): RedisOptions {
     password: u.password ? decodeURIComponent(u.password) : undefined,
     db: u.pathname.length > 1 ? Number(u.pathname.slice(1)) : undefined,
     tls: u.protocol === "rediss:" ? {} : undefined,
+    // Resolve IPv4 AND IPv6 (Railway's private network can be IPv6-only).
+    family: 0,
   };
 }
 
@@ -108,6 +110,10 @@ export class JobQueue implements OnApplicationBootstrap, OnApplicationShutdown {
         connection: this.client({ maxRetriesPerRequest: null }),
         prefix: this.env.QUEUE_PREFIX,
         concurrency: reg.concurrency,
+        // Idle workers block on Redis for up to 30 s per poll (a job still wakes them at once):
+        // keeps command counts low on per-request-billed Redis such as Upstash.
+        drainDelay: 30,
+        stalledInterval: 120_000,
       });
       w.on("failed", (job, err) => this.logger.warn(`${name}/${job?.name} ${job?.id} failed (attempt ${job?.attemptsMade}): ${err.message}`));
       w.on("error", (e) => this.warn(`worker ${name}: ${e.message}`));

@@ -1,5 +1,5 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { SessionResponse } from "@shikkhadesk/shared";
 
 /**
@@ -9,7 +9,21 @@ import type { SessionResponse } from "@shikkhadesk/shared";
 export const ACCESS_COOKIE = "sd_at";
 export const REFRESH_COOKIE = "sd_rt";
 
-const API_URL = process.env.API_URL ?? "http://localhost:4000/api/v1";
+const API_URL = process.env.API_URL ?? (process.env.NODE_ENV === "production" ? "" : "http://localhost:4000/api/v1");
+/** Shared with the API: authenticates the visitor IP we forward (rate limits, audit log). */
+const BFF_SHARED_SECRET = process.env.BFF_SHARED_SECRET;
+
+/** The visitor's IP as seen by our host (Vercel and most proxies set x-real-ip / x-forwarded-for). */
+async function visitorHeaders(): Promise<Record<string, string>> {
+  if (!BFF_SHARED_SECRET) return {};
+  try {
+    const h = await headers();
+    const ip = h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim();
+    return ip ? { "x-sd-client-ip": ip, "x-sd-bff-secret": BFF_SHARED_SECRET } : {};
+  } catch {
+    return {}; // outside a request (build time)
+  }
+}
 const secure = process.env.NODE_ENV === "production";
 
 export interface ApiResult {
@@ -20,10 +34,12 @@ export interface ApiResult {
 }
 
 export async function callApi(path: string, init: { method?: string; body?: BodyInit | null; token?: string; headers?: Record<string, string> } = {}): Promise<ApiResult> {
+  if (!API_URL) throw new Error("API_URL is not configured (e.g. https://api.example.com/api/v1)");
   const res = await fetch(`${API_URL}${path}`, {
     method: init.method ?? "GET",
     body: init.body,
     headers: {
+      ...(await visitorHeaders()),
       ...(init.body ? { "content-type": "application/json" } : {}),
       ...(init.token ? { authorization: `Bearer ${init.token}` } : {}),
       ...init.headers,

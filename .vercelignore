@@ -1,0 +1,13 @@
+# Never upload local secrets or build output with `vercel deploy`.
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.production.example
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+apps/api/src/generated
+apps/e2e/playwright-report
+apps/e2e/test-results
+.git

@@ -39,8 +39,13 @@ export class ObjectStorage implements OnModuleInit {
     try {
       await this.s3.send(new HeadBucketCommand({ Bucket: this.bucket }));
     } catch {
-      await this.s3.send(new CreateBucketCommand({ Bucket: this.bucket }));
-      this.logger.log(`created bucket ${this.bucket}`);
+      try {
+        await this.s3.send(new CreateBucketCommand({ Bucket: this.bucket }));
+        this.logger.log(`created bucket ${this.bucket}`);
+      } catch (e) {
+        // API and worker may boot together and race to create it.
+        if (!["BucketAlreadyOwnedByYou", "BucketAlreadyExists"].includes((e as Error).name)) throw e;
+      }
     }
     try {
       await this.s3.send(

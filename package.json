@@ -16,6 +16,7 @@
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @shikkhadesk/api db:deploy",
     "db:seed": "pnpm --filter @shikkhadesk/api db:seed",
+    "db:deploy": "pnpm --filter @shikkhadesk/api release",
     "e2e": "pnpm --filter @shikkhadesk/e2e test:e2e"
   },
   "devDependencies": {

@@ -38,6 +38,10 @@ const envSchema = z.object({
   PDF_CHROMIUM_PATH: z.string().optional(),
   /** How long finished background exports stay downloadable. */
   EXPORT_RETENTION_HOURS: z.coerce.number().int().min(1).max(24 * 30).default(72),
+  /** Shared with the web app: lets the BFF pass the visitor's IP for rate limits and audit logs. */
+  BFF_SHARED_SECRET: z.string().min(32, "BFF_SHARED_SECRET must be at least 32 characters").optional(),
+  /** Number of reverse proxies in front of the API (Railway / Render: 1). 0 = use the socket address. */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   CORS_ORIGINS: z
     .string()
     .default("http://localhost:3000")
@@ -57,6 +61,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   }
   if (parsed.data.NODE_ENV === "production" && /^change-me/.test(parsed.data.RECEIPT_SIGNING_SECRET)) {
     throw new Error("Refusing to start in production with the example receipt signing secret");
+  }
+  if (parsed.data.NODE_ENV === "production" && !parsed.data.BFF_SHARED_SECRET) {
+    console.warn("[env] BFF_SHARED_SECRET is not set: every visitor shares the web server's rate-limit bucket.");
   }
   return parsed.data;
 }
