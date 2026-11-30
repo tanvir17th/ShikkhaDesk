@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, Query, Res } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   bulkInvoiceSchema,
@@ -20,6 +20,8 @@ import {
 import { z } from "zod";
 import { CurrentPrincipal, RequirePermissions } from "../authz/decorators.js";
 import type { Principal } from "../authz/principal.js";
+import type { Response } from "express";
+import { pdfQuerySchema, sendPdf, type PdfQuery } from "../pdf/documents.service.js";
 import { FeesService } from "./fees.service.js";
 import { PaymentsService } from "./payments.service.js";
 
@@ -175,6 +177,13 @@ export class FinanceController {
   @RequirePermissions("finance.read")
   get(@CurrentPrincipal() p: Principal, @Param("id", { schema: id }) paymentId: string) {
     return this.payments.get(p, paymentId);
+  }
+
+  @Get("payments/:id/receipt.pdf")
+  @RequirePermissions("finance.read")
+  async receiptPdf(@CurrentPrincipal() p: Principal, @Param("id", { schema: id }) paymentId: string, @Query({ schema: pdfQuerySchema }) q: PdfQuery, @Res() res: Response) {
+    const out = await this.payments.receiptPdf(p, paymentId, q.lang);
+    sendPdf(res, out.pdf, out.fileName);
   }
 
   @Post("payments/:id/reverse")

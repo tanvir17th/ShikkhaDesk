@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCheck, History, Loader2, Lock } from "lucide-react";
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { CalendarCheck, CheckCheck, CircleDashed, Clock, History, Loader2, Lock } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { ATTENDANCE_STATUS, attendancePercent, type AttendanceStatus } from "@shikkhadesk/shared";
@@ -12,13 +12,27 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { api, qs } from "@/lib/client/api";
-import { localName, useClasses } from "@/lib/client/refs";
+import { localName } from "@/lib/client/refs";
 import { useToday } from "@/lib/client/today";
 import { useUrlState } from "@/lib/client/url-state";
 import { cn } from "@/lib/utils";
 
 interface MySection { id: string; name: string; nameBn: string | null; class: { id: string; name: string; nameBn: string | null }; campus: { name: string }; students: number; canRecord: boolean; classTeacher: boolean; subjectIds: string[] }
+interface Slot {
+  period: number; startTime: string | null; endTime: string | null;
+  subject: { id: string; code: string; name: string; nameBn: string | null };
+  teacher: { fullName: string; fullNameBn: string | null; isMe: boolean } | null;
+  canRecord: boolean;
+  session: { id: string; status: "DRAFT" | "SUBMITTED"; records: number } | null;
+}
+interface Slots {
+  slots: Slot[];
+  periods: number[];
+  subjects: { id: string; code: string; name: string; nameBn: string | null; canRecord: boolean }[];
+  extra: { period: number | null; subject: { id: string; name: string; nameBn: string | null } | null; session: { status: "DRAFT" | "SUBMITTED" } }[];
+}
 interface Sheet {
   date: string;
   isFuture: boolean;
@@ -36,7 +50,6 @@ const STYLE: Record<AttendanceStatus, string> = {
   EXCUSED: "bg-info-subtle text-info-subtle-foreground ring-info/40",
 };
 const KEY: Record<string, AttendanceStatus> = { p: "PRESENT", a: "ABSENT", l: "LATE", e: "EXCUSED" };
-const DAILY = "__daily";
 
 /** FR-047 – FR-050: fast, thumb- and keyboard-friendly roll call. */
 export function AttendanceTaker() {
@@ -45,20 +58,27 @@ export function AttendanceTaker() {
   const lang = useLocale();
   const qc = useQueryClient();
   const today = useToday();
-  const url = useUrlState({ section: "", date: "", subject: "" });
+  const url = useUrlState({ section: "", date: "", mode: "daily", subject: "", period: "" });
   const sections = useQuery({ queryKey: ["att-my-sections"], queryFn: () => api<MySection[]>("tenant/attendance/my-sections") });
-  const classes = useClasses();
 
   const sectionId = url.get("section") || sections.data?.find((s) => s.canRecord && s.students > 0)?.id || sections.data?.find((s) => s.students > 0)?.id || sections.data?.[0]?.id || "";
   const date = url.get("date") || today;
-  const subjectId = url.get("subject") || null;
-  const section = sections.data?.find((s) => s.id === sectionId);
-  const subjects = classes.data?.find((c) => c.id === section?.class.id)?.subjects ?? [];
-  const key = { sectionId, date, subjectId };
+  // FR-047: daily roll call, or one subject in one period (from the section's timetable).
+  const mode = url.get("mode") === "period" ? "period" : "daily";
+  const subjectId = mode === "period" ? url.get("subject") || null : null;
+  const period = mode === "period" && url.get("period") ? Number(url.get("period")) : null;
+  const key = { sectionId, date, subjectId, period };
+  const ready = !!sectionId && !!date && (mode === "daily" || (!!subjectId && !!period));
+
+  const slots = useQuery({
+    queryKey: ["att-slots", sectionId, date],
+    enabled: mode === "period" && !!sectionId && !!date,
+    queryFn: () => api<Slots>(`tenant/attendance/slots${qs({ sectionId, date })}`),
+  });
 
   const sheet = useQuery({
     queryKey: ["att-sheet", key],
-    enabled: !!sectionId && !!date,
+    enabled: ready,
     queryFn: () => api<Sheet>(`tenant/attendance/sheet${qs(key)}`),
   });
 
@@ -93,13 +113,14 @@ export function AttendanceTaker() {
 
   const save = useMutation({
     mutationFn: (submit: boolean) =>
-      api<{ status: string }>("tenant/attendance/sessions", {
+      api<{ status: string; guardiansAlerted: boolean }>("tenant/attendance/sessions", {
         method: "PUT",
         body: { ...key, submit, records: sheet.data!.students.map((s) => ({ studentId: s.id, status: draft[s.id] ?? "PRESENT" })) },
       }),
     onSuccess: (r) => {
-      toast.success(r.status === "SUBMITTED" ? t("submitted") : t("draft"));
+      toast.success(r.status === "SUBMITTED" ? t("submitted") : t("draft"), r.guardiansAlerted ? { description: t("guardiansAlerted") } : undefined);
       void qc.invalidateQueries({ queryKey: ["att-sheet"] });
+      void qc.invalidateQueries({ queryKey: ["att-slots"] });
     },
     onError: toastError,
   });
@@ -165,18 +186,34 @@ export function AttendanceTaker() {
           <Field id="a-date" label={t("date")} className="w-40">
             <Input id="a-date" type="date" className="h-10" value={date} max={today || undefined} onChange={(e) => url.set({ date: e.target.value })} />
           </Field>
-          <Field id="a-subject" label={t("subject")} className="w-52">
-            <Select value={subjectId ?? DAILY} onValueChange={(v) => url.set({ subject: v === DAILY ? null : v })}>
-              <SelectTrigger id="a-subject" className="h-10! w-full"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value={DAILY}>{t("daily")}</SelectItem>
-                {subjects.map((s) => <SelectItem key={s.subject.id} value={s.subject.id}>{localName(lang, s.subject)}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </Field>
+          <div className="space-y-1.5">
+            <span id="a-mode" className="text-sm font-medium">{t("mode")}</span>
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              aria-labelledby="a-mode"
+              value={mode}
+              onValueChange={(v) => v && url.set({ mode: v, subject: null, period: null })}
+              className="h-10"
+            >
+              <ToggleGroupItem value="daily" className="h-10 px-3"><CalendarCheck /> {t("daily")}</ToggleGroupItem>
+              <ToggleGroupItem value="period" className="h-10 px-3"><Clock /> {t("byPeriod")}</ToggleGroupItem>
+            </ToggleGroup>
+          </div>
         </div>
 
-        {sections.isLoading || sheet.isLoading ? (
+        {mode === "period" && (
+          <PeriodPicker
+            slots={slots}
+            subjectId={subjectId}
+            period={period}
+            onPick={(subject, p) => url.set({ subject, period: String(p) })}
+          />
+        )}
+
+        {mode === "period" && !ready ? (
+          !slots.isLoading && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">{t("pickPeriod")}</p>
+        ) : sections.isLoading || sheet.isLoading ? (
           <LoadingBlock rows={8} />
         ) : sheet.error ? (
           <ErrorBlock error={sheet.error} onRetry={() => sheet.refetch()} />
@@ -297,5 +334,85 @@ export function AttendanceTaker() {
         />
       </PageBody>
     </>
+  );
+}
+
+/**
+ * Today's timetable periods for the section as large tap targets ("P2 · 08:45 · Maths"),
+ * each showing its session state; plus "another period" for substitutions and extra classes.
+ */
+function PeriodPicker({ slots, subjectId, period, onPick }: { slots: UseQueryResult<Slots>; subjectId: string | null; period: number | null; onPick: (subjectId: string, period: number) => void }) {
+  const t = useTranslations("attendance");
+  const lang = useLocale();
+  const [otherSubject, setOtherSubject] = useState("");
+  if (slots.isLoading) return <LoadingBlock rows={2} />;
+  if (slots.error || !slots.data) return <ErrorBlock error={slots.error} onRetry={() => slots.refetch()} />;
+  const d = slots.data;
+  const state = (s: { status: "DRAFT" | "SUBMITTED" } | null) =>
+    s?.status === "SUBMITTED" ? <Lock className="size-3.5 text-success" aria-label={t("submitted")} /> : s ? <CircleDashed className="size-3.5 text-warning" aria-label={t("draft")} /> : null;
+  const recordable = d.subjects.filter((s) => s.canRecord);
+  return (
+    <section aria-label={t("periods")} className="space-y-2 rounded-xl border bg-card p-3">
+      {d.slots.length ? (
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {d.slots.map((s) => {
+            const on = s.subject.id === subjectId && s.period === period;
+            return (
+              <li key={`${s.period}-${s.subject.id}`}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => onPick(s.subject.id, s.period)}
+                  className={cn(
+                    "flex min-h-14 w-full items-center gap-3 rounded-lg border px-3 py-2 text-left text-sm transition-colors outline-none hover:border-primary/50 focus-visible:ring-3 focus-visible:ring-ring/50",
+                    on && "border-primary bg-primary/5 ring-1 ring-primary",
+                    !s.canRecord && "opacity-70",
+                  )}
+                >
+                  <span className="flex size-9 shrink-0 flex-col items-center justify-center rounded-md bg-muted font-mono text-xs leading-none font-semibold">
+                    <span className="text-[9px] font-normal text-muted-foreground">{t("periodShort")}</span>{s.period}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{localName(lang, s.subject)}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {s.startTime && <span className="num">{s.startTime}–{s.endTime}</span>}
+                      {s.teacher && <> · {s.teacher.isMe ? t("you") : lang === "bn" && s.teacher.fullNameBn ? s.teacher.fullNameBn : s.teacher.fullName}</>}
+                      {!s.canRecord && <> · {t("viewOnly")}</>}
+                    </span>
+                  </span>
+                  {state(s.session)}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">{t("noTimetable")}</p>
+      )}
+      {d.extra.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {t("extraTaken")}: {d.extra.map((x) => `${t("periodShort")}${x.period ?? "?"} ${x.subject ? localName(lang, x.subject) : ""}`).join(", ")}
+        </p>
+      )}
+      {recordable.length > 0 && (
+        <details className="text-sm" open={!d.slots.length}>
+          <summary className="cursor-pointer text-muted-foreground select-none">{t("otherPeriod")}</summary>
+          <div className="mt-2 flex flex-wrap items-end gap-2">
+            <Field id="a-other-subject" label={t("subject")} className="w-56">
+              <Select value={otherSubject} onValueChange={setOtherSubject}>
+                <SelectTrigger id="a-other-subject" className="h-10! w-full"><SelectValue placeholder="—" /></SelectTrigger>
+                <SelectContent>{recordable.map((s) => <SelectItem key={s.id} value={s.id}>{localName(lang, s)}</SelectItem>)}</SelectContent>
+              </Select>
+            </Field>
+            <Field id="a-other-period" label={t("period")} className="w-28">
+              <Select value="" onValueChange={(v) => otherSubject && onPick(otherSubject, Number(v))} disabled={!otherSubject}>
+                <SelectTrigger id="a-other-period" className="h-10! w-full"><SelectValue placeholder="—" /></SelectTrigger>
+                <SelectContent>{(d.periods.length ? d.periods : [1, 2, 3, 4, 5, 6, 7, 8]).map((n) => <SelectItem key={n} value={String(n)}>{t("periodShort")}{n}</SelectItem>)}</SelectContent>
+              </Select>
+            </Field>
+          </div>
+        </details>
+      )}
+    </section>
   );
 }

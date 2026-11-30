@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { attendancePercent, type SubjectOutcome } from "@shikkhadesk/shared";
+import { attendancePercent } from "@shikkhadesk/shared";
 import { can } from "../authz/access-policy.js";
 import type { Principal } from "../authz/principal.js";
 import { AppException } from "../common/app-exception.js";
@@ -7,7 +7,11 @@ import { fromDate, toDate, todayIso } from "../common/dates.js";
 import { serialize } from "../common/serialize.js";
 import type { AppTx } from "../database/prisma.factory.js";
 import { TenantDb } from "../database/tenant-db.service.js";
+import { AuditService } from "../audit/audit.service.js";
+import { buildTranscript } from "../exams/exams.service.js";
 import { PaymentsService } from "../finance/payments.service.js";
+import { DocumentsService } from "../pdf/documents.service.js";
+import type { PdfLang } from "../pdf/templates.js";
 
 /**
  * FR-075 – FR-078. Every read is pinned to the students LINKED to the caller:
@@ -20,6 +24,8 @@ export class PortalService {
   constructor(
     private readonly db: TenantDb,
     private readonly payments: PaymentsService,
+    private readonly documents: DocumentsService,
+    private readonly audit: AuditService,
   ) {}
 
   private async linkedIds(tx: AppTx, p: Principal) {
@@ -147,23 +153,37 @@ export class PortalService {
     });
   }
 
-  /** Published results only (BR-006); drafts and approvals in progress are invisible here. */
+  /**
+   * FR-077: published results only (BR-006). DRAFT / REVIEWED / APPROVED results are filtered
+   * in the query itself — they never leave the database for a portal user.
+   */
   async results(p: Principal, studentId: string) {
     this.assertPortal(p);
     return this.db.run(async (tx) => {
       await this.assertLinked(tx, p, studentId);
-      const rows = await tx.result.findMany({
-        where: { studentId, examClass: { resultStatus: "PUBLISHED" } },
-        orderBy: { examClass: { publishedAt: "desc" } },
-        select: {
-          id: true, gpa: true, letter: true, isPass: true, rank: true, totalObtained: true, totalFull: true, percentage: true, subjects: true, revision: true,
-          examClass: { select: { publishedAt: true, class: { select: { name: true, nameBn: true } }, exam: { select: { id: true, name: true, nameBn: true, startDate: true } } } },
-        },
-      });
-      const subjectIds = [...new Set(rows.flatMap((r) => (r.subjects as unknown as SubjectOutcome[]).map((s) => s.subjectId)))];
-      const names = await tx.subject.findMany({ where: { id: { in: subjectIds } }, select: { id: true, name: true, nameBn: true } });
-      return serialize({ results: rows, subjectNames: Object.fromEntries(names.map((n) => [n.id, { name: n.name, nameBn: n.nameBn }])) });
+      const d = await buildTranscript(tx, studentId, { publishedOnly: true });
+      return {
+        results: d.transcripts.map(({ computedAt: _c, ...r }) => r),
+        subjectNames: d.subjectNames,
+        componentNames: d.componentNames,
+      };
     });
+  }
+
+  /** Official transcript PDF for ONE published result of a linked student. */
+  async transcriptPdf(p: Principal, studentId: string, resultId: string, lang: PdfLang) {
+    this.assertPortal(p);
+    const { data, logo } = await this.db.run(async (tx) => {
+      await this.assertLinked(tx, p, studentId);
+      const data = await buildTranscript(tx, studentId, { resultId, publishedOnly: true });
+      if (data.transcripts.length !== 1) throw new AppException("NOT_FOUND", "Result not found.");
+      await this.audit.inTenant(tx, {
+        tenantId: p.tenant!.tenantId, action: "document.generated", targetType: "result", targetId: resultId,
+        metadata: { document: "transcript", format: "pdf", channel: "portal", studentId },
+      });
+      return { data, logo: await this.documents.logo(tx, data.institution.logoFileId) };
+    });
+    return { pdf: await this.documents.transcript(data, lang, logo), fileName: `transcript-${data.student.studentNo}-${data.transcripts[0]!.exam.code}.pdf` };
   }
 
   async fees(p: Principal, studentId: string) {
@@ -190,6 +210,17 @@ export class PortalService {
         payments,
       });
     });
+  }
+
+  async receiptPdf(p: Principal, paymentId: string, lang: PdfLang) {
+    this.assertPortal(p);
+    const doc = await this.db.run(async (tx) => {
+      const pay = await tx.payment.findUnique({ where: { id: paymentId }, select: { studentId: true, status: true } });
+      if (!pay || !["CONFIRMED", "REVERSED"].includes(pay.status)) throw new AppException("NOT_FOUND", "Receipt not found.");
+      await this.assertLinked(tx, p, pay.studentId);
+      return this.payments.receiptDocument(tx, paymentId, "portal");
+    });
+    return this.payments.renderReceipt(doc, lang);
   }
 
   async receipt(p: Principal, paymentId: string) {

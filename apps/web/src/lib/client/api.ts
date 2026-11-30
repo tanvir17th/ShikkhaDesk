@@ -57,3 +57,39 @@ export function qs(params: Record<string, string | number | boolean | undefined 
   const s = sp.toString();
   return s ? `?${s}` : "";
 }
+
+/**
+ * Downloads a server-generated file (PDF / CSV) through the BFF and saves it. Errors arrive
+ * as the normal JSON envelope and are thrown as ApiError, so callers can toast them.
+ */
+export async function downloadFile(path: string, fallbackName: string) {
+  let res: Response;
+  try {
+    res = await fetch(`/api/bff/${path.replace(/^\//, "")}`);
+  } catch {
+    throw new ApiError(0, "NETWORK", "You appear to be offline. Check your connection and try again.");
+  }
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as ApiErrorBody | null;
+    throw new ApiError(res.status, body?.error.code ?? "INTERNAL", body?.error.message ?? "Something went wrong.", body?.error.details, body?.error.correlationId);
+  }
+  const name = /filename="?([^";]+)"?/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? fallbackName;
+  saveBlob(await res.blob(), name);
+}
+
+/** Opens a (pre-signed) URL as a download without leaving the page. */
+export function saveUrl(url: string, name: string) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.rel = "noopener";
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
+function saveBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  saveUrl(url, name);
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}

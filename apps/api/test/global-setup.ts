@@ -2,6 +2,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parse } from "dotenv";
+import { Queue } from "bullmq";
+import { Redis } from "ioredis";
 import pg from "pg";
 
 /**
@@ -29,6 +31,8 @@ export default async function setup() {
     DATABASE_URL: withDb(base.DATABASE_URL!),
     APP_DATABASE_URL: withDb(base.APP_DATABASE_URL!),
     CONTROL_DATABASE_URL: withDb(base.CONTROL_DATABASE_URL!),
+    // Own BullMQ key space: a running dev API sharing the Redis never sees test jobs (and vice versa).
+    QUEUE_PREFIX: `sdt_${process.pid}_${Date.now().toString(36)}`,
   };
   // Test workers are spawned after global setup and inherit this environment.
   Object.assign(process.env, env);
@@ -39,6 +43,14 @@ export default async function setup() {
   execFileSync("npx", ["tsx", "prisma/seed.ts"], { cwd, env: childEnv, stdio: "pipe" });
 
   return async () => {
+    const u = new URL(base.REDIS_URL ?? "redis://localhost:6380");
+    for (const name of ["notifications", "exports"]) {
+      const connection = new Redis({ host: u.hostname, port: Number(u.port || 6379), maxRetriesPerRequest: 1 });
+      const q = new Queue(name, { connection, prefix: env.QUEUE_PREFIX });
+      await q.obliterate({ force: true }).catch(() => undefined);
+      await q.close();
+      connection.disconnect();
+    }
     const drop = new pg.Client({ connectionString: base.DATABASE_URL });
     await drop.connect();
     await drop.query(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`);

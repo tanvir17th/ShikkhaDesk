@@ -25,6 +25,19 @@ const envSchema = z.object({
   GATEWAY_SANDBOX_SECRET: z.string().min(32),
   PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
   PUBLIC_API_URL: z.string().url().default("http://localhost:4000"),
+  /** BullMQ backend (Redis / Valkey). docker compose → localhost:6380. */
+  REDIS_URL: z.string().url().default("redis://localhost:6380"),
+  /** Key prefix, so several environments (dev, tests) can share one Redis without crosstalk. */
+  QUEUE_PREFIX: z.string().regex(/^[a-z0-9_]{1,40}$/).default("shikkhadesk"),
+  /** Run the job workers in this process (set false on web-only API replicas). */
+  JOBS_WORKER_ENABLED: z.stringbool().default(true),
+  /** Outbound messaging adapters. "mock" logs and records the attempt without sending. */
+  SMS_PROVIDER: z.enum(["mock", "disabled"]).default("mock"),
+  EMAIL_PROVIDER: z.enum(["mock", "disabled"]).default("mock"),
+  /** Optional explicit Chromium for the PDF renderer (e.g. /usr/bin/chromium in a container). */
+  PDF_CHROMIUM_PATH: z.string().optional(),
+  /** How long finished background exports stay downloadable. */
+  EXPORT_RETENTION_HOURS: z.coerce.number().int().min(1).max(24 * 30).default(72),
   CORS_ORIGINS: z
     .string()
     .default("http://localhost:3000")

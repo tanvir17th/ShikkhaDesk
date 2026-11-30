@@ -13,3 +13,4 @@ allowBuilds:
   "@swc/core": true
   esbuild: true
   "@parcel/watcher": false # next-intl message extractor (unused)
+  msgpackr-extract: false # optional native speed-up for BullMQ; pure-JS fallback is fine

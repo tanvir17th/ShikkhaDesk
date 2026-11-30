@@ -1,4 +1,4 @@
-import { Controller, Get, Module, Param, Query } from "@nestjs/common";
+import { Controller, Get, Module, Param, Query, Res } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { portalMonthQuerySchema } from "@shikkhadesk/shared";
 import { z } from "zod";
@@ -6,6 +6,8 @@ import { AllowAuthenticated, CurrentPrincipal } from "../authz/decorators.js";
 import type { Principal } from "../authz/principal.js";
 import { FinanceModule } from "../finance/finance.module.js";
 import { IdentityModule } from "../identity/identity.module.js";
+import type { Response } from "express";
+import { pdfQuerySchema, sendPdf, type PdfQuery } from "../pdf/documents.service.js";
 import { PortalService } from "./portal.service.js";
 
 const id = z.uuid();
@@ -47,6 +49,19 @@ export class PortalController {
     return this.portal.results(p, studentId);
   }
 
+  @Get("students/:studentId/results/:resultId/transcript.pdf")
+  @AllowAuthenticated()
+  async transcriptPdf(
+    @CurrentPrincipal() p: Principal,
+    @Param("studentId", { schema: id }) studentId: string,
+    @Param("resultId", { schema: id }) resultId: string,
+    @Query({ schema: pdfQuerySchema }) q: PdfQuery,
+    @Res() res: Response,
+  ) {
+    const out = await this.portal.transcriptPdf(p, studentId, resultId, q.lang);
+    sendPdf(res, out.pdf, out.fileName);
+  }
+
   @Get("students/:studentId/fees")
   @AllowAuthenticated()
   fees(@CurrentPrincipal() p: Principal, @Param("studentId", { schema: id }) studentId: string) {
@@ -57,6 +72,13 @@ export class PortalController {
   @AllowAuthenticated()
   receipt(@CurrentPrincipal() p: Principal, @Param("paymentId", { schema: id }) paymentId: string) {
     return this.portal.receipt(p, paymentId);
+  }
+
+  @Get("receipts/:paymentId/receipt.pdf")
+  @AllowAuthenticated()
+  async receiptPdf(@CurrentPrincipal() p: Principal, @Param("paymentId", { schema: id }) paymentId: string, @Query({ schema: pdfQuerySchema }) q: PdfQuery, @Res() res: Response) {
+    const out = await this.portal.receiptPdf(p, paymentId, q.lang);
+    sendPdf(res, out.pdf, out.fileName);
   }
 }
 

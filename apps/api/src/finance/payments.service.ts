@@ -21,6 +21,8 @@ import { TenantDb } from "../database/tenant-db.service.js";
 import { CONTROL_DB } from "../database/tokens.js";
 import type { PaymentMethod, PaymentStatus, Prisma } from "../generated/prisma/client.js";
 import { NotificationsService } from "../communication/notifications.service.js";
+import { DocumentsService } from "../pdf/documents.service.js";
+import type { PdfLang, ReceiptDoc } from "../pdf/templates.js";
 import { assertStudentFinance, formatDocNo, paymentScopeWhere } from "./finance-access.js";
 import { PAYMENT_GATEWAYS, type PaymentGateway, type WebhookEvent } from "./gateway/payment-gateway.js";
 import { maskName, newVerificationCode, receiptSignatureValid, signReceipt } from "./receipt-signing.js";
@@ -55,6 +57,7 @@ export class PaymentsService {
     @Inject(CONTROL_DB) private readonly control: ControlPrismaClient,
     @Inject(PAYMENT_GATEWAYS) gateways: PaymentGateway[],
     private readonly notifications: NotificationsService,
+    private readonly documents: DocumentsService,
   ) {
     this.gateways = new Map(gateways.map((g) => [g.provider, g]));
   }
@@ -380,6 +383,35 @@ export class PaymentsService {
       await assertStudentFinance(tx, p, "finance.read", owner.student);
       return this.detail(tx, id, (institutionId) => can(p, "payment.reverse", { institutionId }));
     });
+  }
+
+  /** FR-066 money receipt as a server-rendered PDF (staff, finance scope). */
+  async receiptPdf(p: Principal, id: string, lang: PdfLang) {
+    const doc = await this.db.run(async (tx) => {
+      const owner = await tx.payment.findUnique({ where: { id }, select: { student: { select: { id: true, institutionId: true } } } });
+      if (!owner) throw new AppException("NOT_FOUND", "Payment not found.");
+      await assertStudentFinance(tx, p, "finance.read", owner.student);
+      return this.receiptDocument(tx, id, "staff");
+    });
+    return this.renderReceipt(doc, lang);
+  }
+
+  /**
+   * Data + logo for a receipt PDF, and the audit record of its generation. NO authorisation
+   * here — callers check access first (staff scope above, linked-student check in the portal).
+   */
+  async receiptDocument(tx: AppTx, id: string, channel: "staff" | "portal") {
+    const d = (await this.detail(tx, id)) as unknown as ReceiptDoc & { id: string; tenantId: string; institution: { logoFileId: string | null } };
+    if (!d.receipt || !["CONFIRMED", "REVERSED"].includes(d.status)) throw new AppException("NOT_FOUND", "Receipt not found.");
+    await this.audit.inTenant(tx, {
+      tenantId: d.tenantId, action: "document.generated", targetType: "payment", targetId: id,
+      metadata: { document: "receipt", format: "pdf", channel, receipt: d.receipt.number },
+    });
+    return { doc: d, logo: await this.documents.logo(tx, d.institution.logoFileId) };
+  }
+
+  async renderReceipt(r: { doc: ReceiptDoc; logo: string | null }, lang: PdfLang) {
+    return { pdf: await this.documents.receipt(r.doc, lang, r.logo), fileName: `receipt-${r.doc.receipt?.number ?? r.doc.number}.pdf` };
   }
 
   /**

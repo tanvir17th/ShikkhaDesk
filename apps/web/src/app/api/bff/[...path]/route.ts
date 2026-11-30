@@ -18,9 +18,14 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
 
   if (res.status === 204) return new Response(null, { status: 204 });
   if (res.contentType.includes("application/json")) return Response.json(res.body, { status: res.status });
-  return new Response(res.body as string, {
+  return new Response(res.body as string | ArrayBuffer, {
     status: res.status,
-    headers: { "content-type": res.contentType, ...(res.contentDisposition ? { "content-disposition": res.contentDisposition } : {}) },
+    headers: {
+      "content-type": res.contentType,
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      ...(res.contentDisposition ? { "content-disposition": res.contentDisposition } : {}),
+    },
   });
 }
 

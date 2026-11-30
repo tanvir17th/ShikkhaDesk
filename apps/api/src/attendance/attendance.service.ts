@@ -3,6 +3,8 @@ import { attendancePercent, type AttendanceStatus, type SaveAttendanceInput } fr
 import type { z } from "zod";
 import type { attendanceKeySchema, attendanceSummaryQuerySchema } from "@shikkhadesk/shared";
 import { AuditService } from "../audit/audit.service.js";
+import { AbsenceAlertsService } from "../communication/absence-alerts.service.js";
+import { TenantSettingsService } from "../communication/tenant-settings.js";
 import { hasTeachingAssignment, myTeachingSections } from "../academic/teaching-scope.js";
 import { can } from "../authz/access-policy.js";
 import type { Principal, ResourceScope } from "../authz/principal.js";
@@ -18,6 +20,7 @@ export class AttendanceService {
   constructor(
     private readonly db: TenantDb,
     private readonly audit: AuditService,
+    private readonly alerts: AbsenceAlertsService,
   ) {}
 
   private async section(tx: AppTx, sectionId: string) {
@@ -127,7 +130,7 @@ export class AttendanceService {
 
   // ── Save / submit ───────────────────────────────────────────────────────────
   async save(p: Principal, input: SaveAttendanceInput) {
-    return this.db.run(async (tx) => {
+    const out = await this.db.run(async (tx) => {
       const s = await this.section(tx, input.sectionId);
       const date = toDate(input.date);
       if (input.date > todayIso(s.class.institution.timezone)) throw new AppException("VALIDATION_FAILED", "Attendance can’t be taken for a future date.");
@@ -181,7 +184,68 @@ export class AttendanceService {
         targetId: session.id,
         metadata: { sectionId: s.id, date: input.date, subjectId: input.subjectId ?? null, counts },
       });
-      return { sessionId: session.id, status: input.submit ? "SUBMITTED" : "DRAFT", counts };
+      // FR-052: a submitted DAILY roll call with absentees alerts guardians — if the tenant opted in.
+      const alert = input.submit && !input.subjectId && (counts.ABSENT ?? 0) > 0 && (await TenantSettingsService.read(tx, s.tenantId)).notifyGuardianOnAbsence;
+      return { sessionId: session.id, status: input.submit ? "SUBMITTED" : "DRAFT", counts, alert, tenantId: s.tenantId };
+    });
+    // Enqueued only after the submit committed: the worker always sees the final roll call.
+    const guardiansAlerted = out.alert ? await this.alerts.enqueue({ tenantId: out.tenantId, sessionId: out.sessionId }) : false;
+    return { sessionId: out.sessionId, status: out.status, counts: out.counts, guardiansAlerted };
+  }
+
+  // ── Subject / period slots for a day (FR-047) ──────────────────────────────
+  /**
+   * The section's timetable for that weekday, each slot with whether the caller may take
+   * attendance for it and the state of its session; plus the class's subjects for an
+   * off-timetable (substitution / extra) period.
+   */
+  async slots(p: Principal, q: { sectionId: string; date: string }) {
+    return this.db.run(async (tx) => {
+      const s = await this.section(tx, q.sectionId);
+      const date = toDate(q.date);
+      const supervisor = can(p, "attendance.correct", this.scope(s));
+      const mine = (await myTeachingSections(tx, p.userId, date)).filter((a) => a.sectionId === s.id);
+      if (!supervisor && !mine.length && !can(p, "attendance.read", this.scope(s))) throw new AppException("NOT_FOUND", "Section not found.");
+      const records = can(p, "attendance.record", this.scope(s));
+      const mySubjects = new Set(mine.filter((a) => a.role === "SUBJECT_TEACHER" && a.subjectId).map((a) => a.subjectId!));
+      const canRecordSubject = (subjectId: string) => supervisor || (records && mySubjects.has(subjectId));
+      const year = await this.yearFor(tx, s.class.institutionId, date);
+      const [entries, periods, sessions, classSubjects] = [
+        await tx.timetableEntry.findMany({
+          where: { sectionId: s.id, academicYearId: year.id, dayOfWeek: date.getUTCDay() },
+          orderBy: { period: "asc" },
+          select: { period: true, subject: { select: { id: true, code: true, name: true, nameBn: true } }, teacher: { select: { employee: { select: { fullName: true, fullNameBn: true, userId: true } } } } },
+        }),
+        await tx.period.findMany({ where: { institutionId: s.class.institutionId }, select: { number: true, startTime: true, endTime: true, label: true, isBreak: true } }),
+        await tx.attendanceSession.findMany({ where: { sectionId: s.id, date, subjectId: { not: null } }, select: { id: true, subjectId: true, period: true, status: true, _count: { select: { records: true } } } }),
+        await tx.classSubject.findMany({ where: { classId: s.classId }, orderBy: [{ sortOrder: "asc" }], select: { subject: { select: { id: true, code: true, name: true, nameBn: true } } } }),
+      ];
+      const time = new Map(periods.map((x) => [x.number, x]));
+      const sessionFor = (subjectId: string, period: number | null) => {
+        const x = sessions.find((y) => y.subjectId === subjectId && y.period === period);
+        return x ? { id: x.id, status: x.status, records: x._count.records } : null;
+      };
+      const slots = entries.map((e) => ({
+        period: e.period,
+        startTime: time.get(e.period)?.startTime ?? null,
+        endTime: time.get(e.period)?.endTime ?? null,
+        subject: e.subject,
+        teacher: e.teacher ? { fullName: e.teacher.employee.fullName, fullNameBn: e.teacher.employee.fullNameBn, isMe: e.teacher.employee.userId === p.userId } : null,
+        canRecord: canRecordSubject(e.subject.id),
+        session: sessionFor(e.subject.id, e.period),
+      }));
+      const onTimetable = new Set(entries.map((e) => `${e.subject.id}:${e.period}`));
+      return {
+        date: q.date,
+        dayOfWeek: date.getUTCDay(),
+        slots,
+        periods: [...time.values()].filter((x) => !x.isBreak).map((x) => x.number).sort((a, b) => a - b),
+        subjects: classSubjects.map((c) => ({ ...c.subject, canRecord: canRecordSubject(c.subject.id) })),
+        // Sessions taken outside the timetable (substitutions, extra classes).
+        extra: sessions
+          .filter((x) => !onTimetable.has(`${x.subjectId}:${x.period}`))
+          .map((x) => ({ period: x.period, subject: classSubjects.find((c) => c.subject.id === x.subjectId)?.subject ?? null, session: { id: x.id, status: x.status, records: x._count.records } })),
+      };
     });
   }
 

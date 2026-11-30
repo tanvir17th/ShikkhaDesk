@@ -175,6 +175,10 @@ model Tenant {
   timetableEntries      TimetableEntry[]
   announcements         Announcement[]
   notifications         Notification[]
+  // Phase 7
+  settings              TenantSettings?
+  deliveryAttempts      DeliveryAttempt[]
+  exportJobs            ExportJob[]
 
   @@map("tenants")
 }
@@ -2049,6 +2053,8 @@ model Notification {
   body           String?   @db.VarChar(500)
   link           String?   @db.VarChar(300)
   announcementId String?   @map("announcement_id") @db.Uuid
+  /// Event identity for system alerts (e.g. absence:<session>:<student>) — one per recipient, ever.
+  dedupeKey      String?   @map("dedupe_key") @db.VarChar(160)
   readAt         DateTime? @map("read_at") @db.Timestamptz(3)
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -2058,6 +2064,104 @@ model Notification {
 
   @@unique([tenantId, id])
   @@unique([tenantId, userId, announcementId])
+  @@unique([tenantId, userId, dedupeKey])
   @@index([tenantId, userId, readAt])
   @@map("notifications")
+}
+
+// ════════════════════════════════════════════════════════════════════════════════
+// Phase 7 — tenant policies, outbound delivery log, async exports (FR-052, FR-081 – FR-083)
+// ════════════════════════════════════════════════════════════════════════════════
+
+/// Tenant-level policies (one row per tenant; absent row = all defaults).
+model TenantSettings {
+  tenantId                String   @id @map("tenant_id") @db.Uuid
+  /// FR-052: alert linked guardians when a submitted roll call marks their child ABSENT.
+  notifyGuardianOnAbsence Boolean  @default(false) @map("notify_guardian_on_absence")
+  updatedById             String?  @map("updated_by_id") @db.Uuid
+  updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@map("tenant_settings")
+}
+
+enum DeliveryChannel {
+  IN_APP
+  SMS
+  EMAIL
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+/// One row per (event, recipient, channel). The unique dedupe key makes re-runs idempotent.
+/// Stores a MASKED destination only — never the message body (FR-074 privacy).
+model DeliveryAttempt {
+  id                String          @id @default(uuid(7)) @db.Uuid
+  tenantId          String          @map("tenant_id") @db.Uuid
+  dedupeKey         String          @map("dedupe_key") @db.VarChar(160)
+  channel           DeliveryChannel
+  kind              String          @db.VarChar(40)
+  provider          String          @db.VarChar(40)
+  recipientUserId   String?         @map("recipient_user_id") @db.Uuid
+  recipientMasked   String?         @map("recipient_masked") @db.VarChar(80)
+  status            DeliveryStatus  @default(PENDING)
+  attempts          Int             @default(0)
+  providerMessageId String?         @map("provider_message_id") @db.VarChar(120)
+  lastError         String?         @map("last_error") @db.VarChar(500)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, dedupeKey, channel])
+  @@index([tenantId, createdAt])
+  @@map("delivery_attempts")
+}
+
+enum ExportFormat {
+  CSV
+  PDF
+}
+
+enum ExportStatus {
+  QUEUED
+  RUNNING
+  READY
+  FAILED
+}
+
+/// FR-081/083, NFR-023: large exports run in the background and land in PRIVATE object storage.
+/// Only the requester can see a job (RLS); downloads are short-lived presigned URLs, audited.
+model ExportJob {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  tenantId      String       @map("tenant_id") @db.Uuid
+  requestedById String       @map("requested_by_id") @db.Uuid
+  report        String       @db.VarChar(40)
+  format        ExportFormat
+  locale        String       @default("en") @db.VarChar(8)
+  filters       Json
+  status        ExportStatus @default(QUEUED)
+  rowCount      Int?         @map("row_count")
+  storageKey    String?      @unique @map("storage_key") @db.VarChar(300)
+  fileName      String?      @map("file_name") @db.VarChar(200)
+  sizeBytes     Int?         @map("size_bytes")
+  error         String?      @db.VarChar(500)
+  downloads     Int          @default(0)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  startedAt     DateTime?    @map("started_at") @db.Timestamptz(3)
+  completedAt   DateTime?    @map("completed_at") @db.Timestamptz(3)
+  expiresAt     DateTime?    @map("expires_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, requestedById, createdAt(sort: Desc)])
+  @@map("export_jobs")
 }

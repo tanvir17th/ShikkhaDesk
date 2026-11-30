@@ -1,12 +1,14 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Res } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
-import { exportAuditSchema, REPORTS, reportQuerySchema, type ReportKey, type ReportQuery } from "@shikkhadesk/shared";
+import { createExportSchema, exportAuditSchema, REPORTS, reportQuerySchema, type CreateExportInput, type ReportKey, type ReportQuery } from "@shikkhadesk/shared";
 import type { Response } from "express";
 import { z } from "zod";
 import { CurrentPrincipal, RequirePermissions } from "../authz/decorators.js";
 import type { Principal } from "../authz/principal.js";
 import { serialize } from "../common/serialize.js";
+import { pdfQuerySchema, sendPdf, type PdfQuery } from "../pdf/documents.service.js";
 import { DashboardService } from "./dashboard.service.js";
+import { ExportsService } from "./exports.service.js";
 import { ReportsService } from "./reports.service.js";
 
 const reportKey = z.enum(REPORTS);
@@ -18,6 +20,7 @@ export class ReportsController {
   constructor(
     private readonly reports: ReportsService,
     private readonly dashboard: DashboardService,
+    private readonly exports: ExportsService,
   ) {}
 
   @Get("dashboard")
@@ -45,7 +48,44 @@ export class ReportsController {
       .send(out.csv);
   }
 
-  /** Called by the web app right before it opens the print-to-PDF view (FR-082). */
+  /** FR-081: server-rendered PDF (A4, Bangla fonts embedded), audited. Up to 2,000 rows. */
+  @Get("reports/:report/export.pdf")
+  @RequirePermissions("report.export")
+  async pdf(@CurrentPrincipal() p: Principal, @Param("report", { schema: reportKey }) report: ReportKey, @Query({ schema: reportQuerySchema.extend(pdfQuerySchema.shape) }) q: ReportQuery & PdfQuery, @Res() res: Response) {
+    const { lang, ...filters } = q;
+    const out = await this.reports.exportPdf(p, report, filters, lang);
+    sendPdf(res, out.pdf, out.filename);
+  }
+
+  // ── Background exports (FR-083, NFR-023) ─────────────────────────────────────
+  @Post("exports")
+  @RequirePermissions("report.export")
+  @HttpCode(HttpStatus.ACCEPTED)
+  requestExport(@CurrentPrincipal() p: Principal, @Body({ schema: createExportSchema }) body: CreateExportInput) {
+    return this.exports.request(p, body);
+  }
+
+  @Get("exports")
+  @RequirePermissions("report.export")
+  listExports(@CurrentPrincipal() p: Principal) {
+    return this.exports.list(p);
+  }
+
+  @Get("exports/:id")
+  @RequirePermissions("report.export")
+  getExport(@CurrentPrincipal() p: Principal, @Param("id", { schema: z.uuid() }) id: string) {
+    return this.exports.get(p, id);
+  }
+
+  /** Short-lived signed link to the private file; every download is audited. */
+  @Post("exports/:id/download")
+  @RequirePermissions("report.export")
+  @HttpCode(HttpStatus.OK)
+  downloadExport(@CurrentPrincipal() p: Principal, @Param("id", { schema: z.uuid() }) id: string) {
+    return this.exports.download(p, id);
+  }
+
+  /** On-screen print of a report (browser print dialog) is still recorded (FR-082). */
   @Post("reports/export-audit")
   @RequirePermissions("report.export")
   @HttpCode(HttpStatus.OK)

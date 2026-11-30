@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { createFormatter } from "@shikkhadesk/locale";
 import type { SubjectOutcome } from "@shikkhadesk/shared";
 import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/app/page";
+import { PdfButton } from "@/components/app/pdf-button";
 import { LogoMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
@@ -60,7 +61,10 @@ export function Transcript({ studentId }: { studentId: string }) {
           <Link href={`/students/${studentId}`}><ArrowLeft /> {bn && d.student.fullNameBn ? d.student.fullNameBn : d.student.fullName}</Link>
         </Button>
         {d.transcripts.length > 0 && (
-          <Button size="sm" className="ml-auto" onClick={() => window.print()}><Printer /> {t("print")}</Button>
+          <span className="ml-auto flex gap-2">
+            <Button size="sm" variant="outline" onClick={() => window.print()}><Printer /> {t("print")}</Button>
+            <PdfButton path={`tenant/students/${studentId}/transcript.pdf${qs({ examId })}`} fileName={`transcript-${d.student.studentNo}.pdf`} label={t("downloadPdf")} />
+          </span>
         )}
       </div>
       {!d.transcripts.length ? <EmptyBlock>{t("none")}</EmptyBlock> : d.transcripts.map((tr) => (

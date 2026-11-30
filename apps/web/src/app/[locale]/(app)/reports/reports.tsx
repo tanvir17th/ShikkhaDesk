@@ -1,14 +1,18 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { Download, Play, Printer, X } from "lucide-react";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronDown, Clock, Download, FileDown, Loader2, Play, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { parseMoneyToMinor, REPORTS, type ReportKey } from "@shikkhadesk/shared";
+import { toast } from "sonner";
+import { parseMoneyToMinor, REPORTS, SYNC_EXPORT_MAX_ROWS, type ReportKey } from "@shikkhadesk/shared";
 import { EmptyBlock, ErrorBlock, Field, LoadingBlock, PageBody, PageHeader, toastError } from "@/components/app/page";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { api, qs } from "@/lib/client/api";
+import { api, downloadFile, qs, saveUrl } from "@/lib/client/api";
 import { StudentPicker, useMoney } from "@/lib/client/finance";
 import { localName, useClasses, useYears } from "@/lib/client/refs";
 import { useCan, useSession } from "@/lib/client/session";
@@ -35,7 +39,17 @@ type UrlKey = keyof typeof URL_DEFAULTS;
 /** Free-text columns may wrap; identifiers, codes and phone numbers never do. */
 const WRAP = new Set(["name", "description", "class"]);
 
-/** FR-080 – FR-083: filterable reports, CSV export and print-to-PDF — both audited. */
+interface ExportJob {
+  id: string; report: ReportKey; format: "csv" | "pdf"; status: "QUEUED" | "RUNNING" | "READY" | "FAILED";
+  rowCount: number | null; fileName: string | null; sizeBytes: number | null; error: string | null;
+  createdAt: string; completedAt: string | null; availableUntil: string | null; expired: boolean;
+}
+
+/**
+ * FR-080 – FR-083: filterable reports with audited exports. Small results download straight
+ * away as server-rendered CSV / PDF; large ones (or on request) are built by a background job
+ * into private storage and offered as a short-lived link (NFR-023).
+ */
 export function Reports() {
   const t = useTranslations("reports");
   const lang = useLocale();
@@ -77,13 +91,29 @@ export function Reports() {
   };
   const label = (c: { label: string; labelBn: string }) => (lang === "bn" ? c.labelBn : c.label);
 
-  const exportPdf = async () => {
-    if (!q.data || !report) return;
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState<"csv" | "pdf" | null>(null);
+  const queueExport = async (format: "csv" | "pdf") => {
+    if (!report) return;
     try {
-      await api("tenant/reports/export-audit", { method: "POST", body: { report, format: "pdf", filters, rows: q.data.rows.length } });
-      window.print();
+      await api("tenant/exports", { method: "POST", body: { report, format, lang: lang === "bn" ? "bn" : "en", filters } });
+      toast.success(t("queued"), { description: t("queuedHint") });
+      void qc.invalidateQueries({ queryKey: ["exports"] });
     } catch (e) {
       toastError(e);
+    }
+  };
+  const exportFile = async (format: "csv" | "pdf") => {
+    if (!q.data || !report) return;
+    // Big results never stream through the browser request: hand them to the queue.
+    if (q.data.rows.length > SYNC_EXPORT_MAX_ROWS) return queueExport(format);
+    setBusy(format);
+    try {
+      await downloadFile(`tenant/reports/${report}/export.${format}${qs({ ...filters, ...(format === "pdf" ? { lang: lang === "bn" ? "bn" : "en" } : {}) })}`, `${report}.${format}`);
+    } catch (e) {
+      toastError(e);
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -123,18 +153,27 @@ export function Reports() {
             <Button type="submit"><Play /> {t("run")}</Button>
             {can("report.export") && (
               <>
-                <Button type="button" variant="outline" disabled={!q.data} asChild={!!q.data}>
-                  {q.data ? (
-                    <a href={`/api/bff/tenant/reports/${report}/export.csv${qs(filters)}`} download><Download /> {t("csv")}</a>
-                  ) : (
-                    <span><Download /> {t("csv")}</span>
-                  )}
+                <Button type="button" variant="outline" disabled={!q.data || !!busy} onClick={() => void exportFile("csv")}>
+                  {busy === "csv" ? <Loader2 className="animate-spin" /> : <Download />} {t("csv")}
                 </Button>
-                <Button type="button" variant="outline" disabled={!q.data} onClick={() => void exportPdf()}><Printer /> {t("pdf")}</Button>
+                <Button type="button" variant="outline" disabled={!q.data || !!busy} onClick={() => void exportFile("pdf")}>
+                  {busy === "pdf" ? <Loader2 className="animate-spin" /> : <FileDown />} {t("pdf")}
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button type="button" variant="ghost" disabled={!ready}><Clock /> {t("background")} <ChevronDown /></Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => void queueExport("csv")}>{t("backgroundCsv")}</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => void queueExport("pdf")}>{t("backgroundPdf")}</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </>
             )}
           </div>
         </form>
+
+        {can("report.export") && <ExportsPanel />}
 
         {!ready ? (
           <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground print:hidden">{t("chooseFilters")}</p>
@@ -197,6 +236,59 @@ export function Reports() {
         )}
       </PageBody>
     </>
+  );
+}
+
+/** The requester's recent background exports (only they can see them — enforced by RLS). */
+function ExportsPanel() {
+  const t = useTranslations("reports");
+  const { fmt } = useMoney();
+  const q = useQuery({
+    queryKey: ["exports"],
+    queryFn: () => api<ExportJob[]>("tenant/exports"),
+    refetchInterval: (query) => (query.state.data?.some((j) => j.status === "QUEUED" || j.status === "RUNNING") ? 2_000 : false),
+  });
+  const [opening, setOpening] = useState<string | null>(null);
+  if (!q.data?.length) return null;
+  const open = async (j: ExportJob) => {
+    setOpening(j.id);
+    try {
+      const r = await api<{ url: string; fileName: string }>(`tenant/exports/${j.id}/download`, { method: "POST" });
+      saveUrl(r.url, r.fileName);
+    } catch (e) {
+      toastError(e);
+    } finally {
+      setOpening(null);
+    }
+  };
+  const tone = { QUEUED: "muted", RUNNING: "info", READY: "success", FAILED: "destructive" } as const;
+  return (
+    <section aria-labelledby="exports-title" className="rounded-xl border bg-card print:hidden">
+      <h2 id="exports-title" className="border-b px-4 py-2.5 text-sm font-semibold">{t("exportsTitle")}</h2>
+      <ul className="divide-y" aria-live="polite">
+        {q.data.slice(0, 5).map((j) => (
+          <li key={j.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm">
+            <span className="min-w-0 flex-1">
+              <span className="font-medium">{t(`names.${j.report}`)}</span> <span className="font-mono text-xs uppercase text-muted-foreground">{j.format}</span>
+              <span className="block text-xs text-muted-foreground">
+                {fmt.date(new Date(j.createdAt), "text", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                {j.rowCount != null && ` · ${t("rows", { count: j.rowCount })}`}
+                {j.error && ` · ${j.error}`}
+              </span>
+            </span>
+            <Badge variant={j.expired ? "muted" : tone[j.status]}>
+              {(j.status === "QUEUED" || j.status === "RUNNING") && <Loader2 className="animate-spin" />}
+              {j.expired ? t("status.EXPIRED") : t(`status.${j.status}`)}
+            </Badge>
+            {j.status === "READY" && !j.expired && (
+              <Button size="sm" variant="outline" disabled={opening === j.id} onClick={() => void open(j)}>
+                {opening === j.id ? <Loader2 className="animate-spin" /> : <Download />} {t("download")}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

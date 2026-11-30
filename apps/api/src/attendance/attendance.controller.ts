@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Post, Put, Query } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
-import { attendanceCorrectionSchema, attendanceKeySchema, attendanceSummaryQuerySchema, saveAttendanceSchema, type SaveAttendanceInput } from "@shikkhadesk/shared";
+import { attendanceCorrectionSchema, attendanceKeySchema, attendanceSlotsQuerySchema, attendanceSummaryQuerySchema, saveAttendanceSchema, type SaveAttendanceInput } from "@shikkhadesk/shared";
 import { z } from "zod";
 import { CurrentPrincipal, RequirePermissions } from "../authz/decorators.js";
 import type { Principal } from "../authz/principal.js";
@@ -19,6 +19,13 @@ export class AttendanceController {
   @RequirePermissions("attendance.read")
   mySections(@CurrentPrincipal() p: Principal) {
     return this.attendance.mySections(p);
+  }
+
+  /** FR-047: the day's timetable periods for subject/period-wise attendance. */
+  @Get("slots")
+  @RequirePermissions("attendance.read")
+  slots(@CurrentPrincipal() p: Principal, @Query({ schema: attendanceSlotsQuerySchema }) q: z.infer<typeof attendanceSlotsQuerySchema>) {
+    return this.attendance.slots(p, q);
   }
 
   @Get("sheet")

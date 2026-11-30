@@ -31,7 +31,12 @@ export async function callApi(path: string, init: { method?: string; body?: Body
     cache: "no-store",
   });
   const contentType = res.headers.get("content-type") ?? "";
-  const body = res.status === 204 ? null : contentType.includes("application/json") ? await res.json() : await res.text();
+  // JSON → parsed; text (CSV, HTML errors) → string; anything else (PDF) → raw bytes, untouched.
+  const body =
+    res.status === 204 ? null
+    : contentType.includes("application/json") ? await res.json()
+    : contentType.startsWith("text/") ? await res.text()
+    : await res.arrayBuffer();
   return { status: res.status, body, contentType, contentDisposition: res.headers.get("content-disposition") };
 }
 

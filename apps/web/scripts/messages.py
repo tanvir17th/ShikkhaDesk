@@ -383,6 +383,38 @@ M["apply"] = {
   "privacy": ("Your information is used only for this admission.", "আপনার তথ্য শুধু এই ভর্তির জন্য ব্যবহৃত হবে।"),
 }
 
+# ── Phase 7: portal results, period attendance, absence alerts, server PDFs & exports ──
+M["portal"].update({
+  "roll": ("Roll {roll}", "রোল {roll}"), "passed": ("Passed", "উত্তীর্ণ"), "failed": ("Failed", "অনুত্তীর্ণ"),
+  "positionLabel": ("Position", "মেধাক্রম"), "gp": ("GP", "জিপি"), "optional": ("4th subject", "৪র্থ বিষয়"),
+  "componentFailed": ("below pass marks", "পাস নম্বরের নিচে"), "gradingScale": ("Grading scale", "গ্রেডিং স্কেল"),
+  "downloadTranscript": ("Download mark sheet (PDF)", "নম্বরপত্র ডাউনলোড (PDF)"),
+})
+M.setdefault("finance", {}).update({"printReceipt": ("Print", "প্রিন্ট"), "downloadPdf": ("Download PDF", "PDF ডাউনলোড")})
+M.setdefault("transcript", {}).update({"print": ("Print", "প্রিন্ট"), "downloadPdf": ("Download PDF", "PDF ডাউনলোড")})
+M.setdefault("attendance", {}).update({
+  "mode": ("Attendance type", "হাজিরার ধরন"), "byPeriod": ("Subject / period", "বিষয় / পিরিয়ড"),
+  "pickPeriod": ("Pick a period from today’s routine to take subject attendance.", "বিষয়ভিত্তিক হাজিরা নিতে আজকের রুটিন থেকে একটি পিরিয়ড বেছে নিন।"),
+  "periods": ("Today’s periods", "আজকের পিরিয়ড"), "periodShort": ("P", "পি"), "period": ("Period", "পিরিয়ড"), "you": ("You", "আপনি"),
+  "viewOnly": ("view only", "শুধু দেখা"), "noTimetable": ("No routine for this section on this day.", "এই দিনে এই শাখার কোনো রুটিন নেই।"),
+  "extraTaken": ("Also taken", "আরও নেওয়া হয়েছে"), "otherPeriod": ("Another period (substitution / extra class)", "অন্য পিরিয়ড (বদলি / অতিরিক্ত ক্লাস)"),
+  "guardiansAlerted": ("Guardians of absent students are being notified.", "অনুপস্থিত শিক্ষার্থীদের অভিভাবকদের জানানো হচ্ছে।"),
+})
+M.setdefault("institution", {}).update({
+  "policies": ("Notification policies", "বিজ্ঞপ্তি নীতিমালা"), "policySaved": ("Policy updated", "নীতিমালা হালনাগাদ হয়েছে"),
+  "absenceAlerts": ("Alert guardians when a student is absent", "শিক্ষার্থী অনুপস্থিত হলে অভিভাবককে জানান"),
+  "absenceAlertsHint": ("When a daily roll call is submitted, linked guardians of absent students get an in-app notification and an SMS / e-mail. Each absence is sent once.", "দৈনিক হাজিরা জমা দিলে অনুপস্থিত শিক্ষার্থীর সংযুক্ত অভিভাবক অ্যাপে বিজ্ঞপ্তি ও এসএমএস / ই-মেইল পাবেন। প্রতিটি অনুপস্থিতি একবারই পাঠানো হয়।"),
+  "ownerOnly": ("Only the account owner can change this.", "শুধু অ্যাকাউন্ট মালিক এটি পরিবর্তন করতে পারেন।"),
+})
+M.setdefault("reports", {}).update({
+  "pdf": ("PDF", "PDF"), "csv": ("CSV", "CSV"), "background": ("Export in background", "ব্যাকগ্রাউন্ডে এক্সপোর্ট"),
+  "backgroundCsv": ("Large CSV", "বড় CSV"), "backgroundPdf": ("Large PDF", "বড় PDF"),
+  "queued": ("Export started", "এক্সপোর্ট শুরু হয়েছে"), "queuedHint": ("It’ll appear under “Your exports” when ready.", "প্রস্তুত হলে “আপনার এক্সপোর্ট” অংশে দেখা যাবে।"),
+  "exportsTitle": ("Your exports", "আপনার এক্সপোর্ট"), "download": ("Download", "ডাউনলোড"),
+  "status": {"QUEUED": ("Queued", "অপেক্ষমাণ"), "RUNNING": ("Preparing", "প্রস্তুত হচ্ছে"), "READY": ("Ready", "প্রস্তুত"), "FAILED": ("Failed", "ব্যর্থ"), "EXPIRED": ("Expired", "মেয়াদোত্তীর্ণ")},
+  "auditHint": ("Every export is recorded in the audit log. Large exports are prepared in the background.", "প্রতিটি এক্সপোর্ট অডিট লগে সংরক্ষিত হয়। বড় এক্সপোর্ট ব্যাকগ্রাউন্ডে প্রস্তুত হয়।"),
+})
+
 def split(node, idx):
     return {k: (split(v, idx) if isinstance(v, dict) else v[idx]) for k, v in node.items()}
 

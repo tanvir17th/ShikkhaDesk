@@ -1,9 +1,11 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Put, Query, Res } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { componentsSchema, createExamSchema, markEntrySchema, resultRevisionSchema, resultTransitionSchema, type CreateExamInput } from "@shikkhadesk/shared";
 import { z } from "zod";
 import { CurrentPrincipal, RequirePermissions } from "../authz/decorators.js";
 import type { Principal } from "../authz/principal.js";
+import type { Response } from "express";
+import { pdfQuerySchema, sendPdf, type PdfQuery } from "../pdf/documents.service.js";
 import { ExamsService } from "./exams.service.js";
 
 const id = z.uuid();
@@ -87,5 +89,18 @@ export class ExamsController {
   @RequirePermissions("student.read")
   transcript(@CurrentPrincipal() p: Principal, @Param("studentId", { schema: id }) studentId: string, @Query({ schema: z.object({ examId: z.uuid().optional() }) }) q: { examId?: string }) {
     return this.exams.transcript(p, studentId, q.examId);
+  }
+
+  /** FR-060: official mark sheet as a server-rendered PDF (A4, embedded Bangla fonts). */
+  @Get("students/:studentId/transcript.pdf")
+  @RequirePermissions("student.read")
+  async transcriptPdf(
+    @CurrentPrincipal() p: Principal,
+    @Param("studentId", { schema: id }) studentId: string,
+    @Query({ schema: pdfQuerySchema.extend({ examId: z.uuid().optional() }) }) q: PdfQuery & { examId?: string },
+    @Res() res: Response,
+  ) {
+    const out = await this.exams.transcriptPdf(p, studentId, q.examId, q.lang);
+    sendPdf(res, out.pdf, out.fileName);
   }
 }

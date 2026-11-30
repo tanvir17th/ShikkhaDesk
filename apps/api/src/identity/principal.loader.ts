@@ -38,37 +38,52 @@ export class PrincipalLoader {
     if (claims.tid) {
       // A token minted for tenant A is dead once the session switched to tenant B.
       if (session.activeTenantId !== claims.tid) throw new AppException("TOKEN_REVOKED", "Your active tenant changed. Please refresh your session.");
-      const m = await this.db.membership.findUnique({
-        where: { tenantId_userId: { tenantId: claims.tid, userId: claims.sub } },
-        select: {
-          id: true,
-          status: true,
-          tenant: { select: { status: true } },
-          roles: {
-            select: {
-              scopeType: true,
-              institutionId: true,
-              campusId: true,
-              role: { select: { key: true, permissions: { select: { permissionKey: true } } } },
-            },
-          },
-        },
-      });
-      if (!m || m.status !== "ACTIVE" || BLOCKED_TENANT_STATUS.has(m.tenant.status)) {
-        throw new AppException("MEMBERSHIP_INACTIVE", "You no longer have access to this institution.");
-      }
-      tenant = {
-        tenantId: claims.tid,
-        membershipId: m.id,
-        grants: m.roles.map((g) => ({
-          roleKey: g.role.key,
-          scopeType: g.scopeType,
-          institutionId: g.institutionId,
-          campusId: g.campusId,
-          permissions: new Set(g.role.permissions.map((p) => p.permissionKey).filter(isPermission)),
-        })),
-      };
+      tenant = await this.tenantGrants(claims.tid, claims.sub);
     }
     return { userId: claims.sub, sessionId: claims.sid, platformRoles, platformPermissions, tenant };
+  }
+
+  /**
+   * Principal for a background job acting for `userId` inside `tenantId` (e.g. an export they
+   * requested). Rebuilt from the database when the job RUNS, so access revoked after the
+   * request is honoured. Platform roles are deliberately not carried into jobs.
+   */
+  async forJob(userId: string, tenantId: string): Promise<Principal> {
+    const user = await this.db.user.findUnique({ where: { id: userId }, select: { status: true } });
+    if (!user || user.status !== "ACTIVE") throw new AppException("UNAUTHENTICATED", "The requesting user is no longer active.");
+    return { userId, sessionId: "background-job", platformRoles: [], platformPermissions: new Set(), tenant: await this.tenantGrants(tenantId, userId) };
+  }
+
+  private async tenantGrants(tenantId: string, userId: string): Promise<NonNullable<Principal["tenant"]>> {
+    const m = await this.db.membership.findUnique({
+      where: { tenantId_userId: { tenantId, userId } },
+      select: {
+        id: true,
+        status: true,
+        tenant: { select: { status: true } },
+        roles: {
+          select: {
+            scopeType: true,
+            institutionId: true,
+            campusId: true,
+            role: { select: { key: true, permissions: { select: { permissionKey: true } } } },
+          },
+        },
+      },
+    });
+    if (!m || m.status !== "ACTIVE" || BLOCKED_TENANT_STATUS.has(m.tenant.status)) {
+      throw new AppException("MEMBERSHIP_INACTIVE", "You no longer have access to this institution.");
+    }
+    return {
+      tenantId,
+      membershipId: m.id,
+      grants: m.roles.map((g) => ({
+        roleKey: g.role.key,
+        scopeType: g.scopeType,
+        institutionId: g.institutionId,
+        campusId: g.campusId,
+        permissions: new Set(g.role.permissions.map((p) => p.permissionKey).filter(isPermission)),
+      })),
+    };
   }
 }

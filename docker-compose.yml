@@ -31,6 +31,22 @@ services:
     volumes:
       - objectdata:/data
       - ./infra/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+  # Redis-compatible queue backend for BullMQ background jobs (absence alerts, large exports).
+  # Port 6380 so it never clashes with another local Redis on 6379.
+  queue:
+    image: valkey/valkey:8-alpine
+    container_name: shikkhadesk-queue
+    command: valkey-server --appendonly yes --maxmemory-policy noeviction
+    ports:
+      - "6380:6379"
+    volumes:
+      - queuedata:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
 volumes:
   pgdata:
   objectdata:
+  queuedata:

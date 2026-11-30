@@ -8,6 +8,7 @@ import { AppException } from "../common/app-exception.js";
 import { fromDate, toDate, todayIso } from "../common/dates.js";
 import type { AppTx } from "../database/prisma.factory.js";
 import { TenantDb } from "../database/tenant-db.service.js";
+import { DocumentsService } from "../pdf/documents.service.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { assertStudentFinance, invoiceScopeWhere, paymentScopeWhere } from "../finance/finance-access.js";
 
@@ -32,6 +33,8 @@ export interface ReportResult {
 
 const col = (key: string, label: string, labelBn: string, type: ColumnType = "text"): ReportColumn => ({ key, label, labelBn, type });
 const DAY = 86_400_000;
+/** Streaming PDFs stop here; larger reports go through the background export queue. */
+export const SYNC_PDF_MAX_ROWS = 2_000;
 
 /** Which domain permission each report also needs (besides report.read / report.export). */
 const DOMAIN: Record<ReportKey, "finance.read" | "exam.read"> = {
@@ -47,9 +50,10 @@ export class ReportsService {
   constructor(
     private readonly db: TenantDb,
     private readonly audit: AuditService,
+    private readonly documents: DocumentsService,
   ) {}
 
-  private assertAllowed(p: Principal, key: ReportKey, mode: "report.read" | "report.export") {
+  assertAllowed(p: Principal, key: ReportKey, mode: "report.read" | "report.export") {
     if (!can(p, mode) || !can(p, DOMAIN[key])) throw new AppException("FORBIDDEN", "You don’t have access to this report.");
   }
 
@@ -67,24 +71,69 @@ export class ReportsService {
     }
   }
 
+  /** Build for an export (permission re-checked; generous timeout for big tenants). */
+  async buildForExport(p: Principal, key: ReportKey, q: ReportQuery, timeoutMs = 30_000) {
+    this.assertAllowed(p, key, "report.export");
+    return this.db.run(async (tx) => ({ result: await this.build(tx, p, key, q), tenant: await tx.tenant.findUniqueOrThrow({ where: { id: p.tenant!.tenantId }, select: { name: true } }) }), p, { timeoutMs });
+  }
+
+  /** CSV with Excel BOM + formula-injection protection; money as decimal taka. */
+  static toCsv(r: ReportResult) {
+    const cell = (c: ReportColumn, v: Cell) => (v == null ? "" : c.type === "money" ? minorToDecimalString(BigInt(v)) : String(v));
+    const rows = r.rows.map((row) => r.columns.map((c) => cell(c, row[c.key] ?? null)));
+    if (r.totals) rows.push(r.columns.map((c, i) => (i === 0 ? "TOTAL" : cell(c, r.totals![c.key] ?? null))));
+    return toCsv(r.columns.map((c) => c.label), rows);
+  }
+
+  static subtitle(r: ReportResult, lang: "en" | "bn") {
+    const m = r.meta as { student?: { fullName: string; fullNameBn: string | null; studentNo: string }; exam?: string; examBn?: string | null; class?: string; classBn?: string | null; from?: string; to?: string };
+    return [
+      m.student && `${lang === "bn" && m.student.fullNameBn ? m.student.fullNameBn : m.student.fullName} (${m.student.studentNo})`,
+      m.exam && `${lang === "bn" && m.examBn ? m.examBn : m.exam} · ${lang === "bn" && m.classBn ? m.classBn : m.class}`,
+      (m.from || m.to) && `${m.from ?? "…"} → ${m.to ?? "…"}`,
+    ].filter(Boolean).join(" · ");
+  }
+
+  renderPdf(r: ReportResult, lang: "en" | "bn", tenantName: string) {
+    return this.documents.report({ title: r.title, titleBn: r.titleBn, columns: r.columns, rows: r.rows, totals: r.totals, subtitle: ReportsService.subtitle(r, lang) }, lang, { name: tenantName, nameBn: null });
+  }
+
   /** CSV export — every export is audited with its filters and row count (FR-082). */
   async exportCsv(p: Principal, key: ReportKey, q: ReportQuery) {
     this.assertAllowed(p, key, "report.export");
     return this.db.run(
       async (tx) => {
         const r = await this.build(tx, p, key, q);
-        const cell = (c: ReportColumn, v: Cell) => (v == null ? "" : c.type === "money" ? minorToDecimalString(BigInt(v)) : String(v));
-        const rows = r.rows.map((row) => r.columns.map((c) => cell(c, row[c.key] ?? null)));
-        if (r.totals) rows.push(r.columns.map((c, i) => (i === 0 ? "TOTAL" : cell(c, r.totals![c.key] ?? null))));
         await this.audit.inTenant(tx, {
           tenantId: p.tenant!.tenantId, action: "report.exported", targetType: "report", targetId: undefined,
           metadata: { report: key, format: "csv", filters: q as Prisma.InputJsonValue, rows: r.rows.length },
         });
-        return { filename: `${key}-${todayIso()}.csv`, csv: toCsv(r.columns.map((c) => c.label), rows) };
+        return { filename: `${key}-${todayIso()}.csv`, csv: ReportsService.toCsv(r) };
       },
       undefined,
       { timeoutMs: 30_000 },
     );
+  }
+
+  /** Server-rendered PDF for reports small enough to stream (bigger ones: background export). */
+  async exportPdf(p: Principal, key: ReportKey, q: ReportQuery, lang: "en" | "bn") {
+    const { result, tenant } = await this.db.run(
+      async (tx) => {
+        this.assertAllowed(p, key, "report.export");
+        const result = await this.build(tx, p, key, q);
+        if (result.rows.length > SYNC_PDF_MAX_ROWS) {
+          throw new AppException("VALIDATION_FAILED", `This report has ${result.rows.length} rows — use a background export for more than ${SYNC_PDF_MAX_ROWS}.`);
+        }
+        await this.audit.inTenant(tx, {
+          tenantId: p.tenant!.tenantId, action: "report.exported", targetType: "report",
+          metadata: { report: key, format: "pdf", filters: q as Prisma.InputJsonValue, rows: result.rows.length },
+        });
+        return { result, tenant: await tx.tenant.findUniqueOrThrow({ where: { id: p.tenant!.tenantId }, select: { name: true } }) };
+      },
+      undefined,
+      { timeoutMs: 30_000 },
+    );
+    return { filename: `${key}-${todayIso()}.pdf`, pdf: await this.renderPdf(result, lang, tenant.name) };
   }
 
   /** PDFs are produced by the browser's print pipeline; the export itself is recorded here first. */

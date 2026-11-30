@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { AlertTriangle, ArrowLeft, CheckCircle2, Loader2, Printer, Undo2, XCircle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { ErrorBlock, Field, LoadingBlock, toastError } from "@/components/app/page";
+import { PdfButton } from "@/components/app/pdf-button";
 import { LogoMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -53,7 +54,14 @@ export function PaymentView({ paymentId, portal }: { paymentId: string; portal?:
         <FinanceStatusBadge status={d.status} />
         <span className="ml-auto flex gap-2">
           {!portal && d.can.reverse && <ReverseDialog payment={d} />}
-          {d.receipt && <Button size="sm" onClick={() => window.print()}><Printer /> {t("printReceipt")}</Button>}
+          {d.receipt && <Button size="sm" variant="outline" onClick={() => window.print()}><Printer /> {t("printReceipt")}</Button>}
+          {d.receipt && (
+            <PdfButton
+              path={portal ? `tenant/portal/receipts/${paymentId}/receipt.pdf` : `tenant/finance/payments/${paymentId}/receipt.pdf`}
+              fileName={`receipt-${d.receipt.number}.pdf`}
+              label={t("downloadPdf")}
+            />
+          )}
         </span>
       </div>
 

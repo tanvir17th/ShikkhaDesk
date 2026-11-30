@@ -23,6 +23,8 @@ import { AdmissionsModule } from "./admissions/admissions.module.js";
 import { TimetableModule } from "./timetable/timetable.module.js";
 import { CommunicationModule } from "./communication/communication.module.js";
 import { PortalModule } from "./portal/portal.controller.js";
+import { JobsModule } from "./jobs/job-queue.service.js";
+import { PdfModule } from "./pdf/documents.service.js";
 
 /**
  * Modular monolith (SRS 11.1). Future domain modules (Student, Attendance, Finance…)
@@ -32,6 +34,8 @@ import { PortalModule } from "./portal/portal.controller.js";
   imports: [
     ConfigModule,
     DatabaseModule,
+    JobsModule,
+    PdfModule,
     // In-memory limiter for now; switch to Redis storage when the API scales horizontally (NFR-003).
     ThrottlerModule.forRoot({
       throttlers: [{ name: "default", ttl: 60_000, limit: 300 }],

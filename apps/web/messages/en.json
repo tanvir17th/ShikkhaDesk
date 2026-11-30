@@ -127,7 +127,19 @@
       "LATE": "Late",
       "EXCUSED": "Excused"
     },
-    "noSessions": "No submitted attendance in this period."
+    "noSessions": "No submitted attendance in this period.",
+    "mode": "Attendance type",
+    "byPeriod": "Subject / period",
+    "pickPeriod": "Pick a period from today’s routine to take subject attendance.",
+    "periods": "Today’s periods",
+    "periodShort": "P",
+    "period": "Period",
+    "you": "You",
+    "viewOnly": "view only",
+    "noTimetable": "No routine for this section on this day.",
+    "extraTaken": "Also taken",
+    "otherPeriod": "Another period (substitution / extra class)",
+    "guardiansAlerted": "Guardians of absent students are being notified."
   },
   "portal": {
     "attendance": "Attendance this month",
@@ -175,7 +187,16 @@
       "LATE": "L",
       "ABSENT": "A",
       "EXCUSED": "E"
-    }
+    },
+    "roll": "Roll {roll}",
+    "passed": "Passed",
+    "failed": "Failed",
+    "positionLabel": "Position",
+    "gp": "GP",
+    "optional": "4th subject",
+    "componentFailed": "below pass marks",
+    "gradingScale": "Grading scale",
+    "downloadTranscript": "Download mark sheet (PDF)"
   },
   "common": {
     "cancel": "Cancel",
@@ -255,7 +276,12 @@
       "SCHOOL_AND_COLLEGE": "School & College",
       "MADRASA": "Madrasa",
       "OTHER": "Other"
-    }
+    },
+    "policies": "Notification policies",
+    "policySaved": "Policy updated",
+    "absenceAlerts": "Alert guardians when a student is absent",
+    "absenceAlertsHint": "When a daily roll call is submitted, linked guardians of absent students get an in-app notification and an SMS / e-mail. Each absence is sent once.",
+    "ownerOnly": "Only the account owner can change this."
   },
   "academics": {
     "yearsTitle": "Academic years & terms",
@@ -561,7 +587,7 @@
   "transcript": {
     "title": "Academic transcript",
     "markSheet": "Mark sheet",
-    "print": "Print / save PDF",
+    "print": "Print",
     "student": "Student",
     "studentId": "Student ID",
     "class": "Class",
@@ -593,7 +619,8 @@
     "none": "No published results yet.",
     "absent": "Absent",
     "results": "Results",
-    "attendance": "Attendance"
+    "attendance": "Attendance",
+    "downloadPdf": "Download PDF"
   },
   "finance": {
     "amount": "Amount",
@@ -734,7 +761,7 @@
     "from": "From",
     "to": "To",
     "moneyReceipt": "Money receipt",
-    "printReceipt": "Print / save PDF",
+    "printReceipt": "Print",
     "receivedFrom": "Received from",
     "inWords": "Amount",
     "verifyAt": "Verify this receipt at {url}",
@@ -764,7 +791,8 @@
     "decideTitle": "{type} of {amount} for {student}",
     "sodHint": "You can’t decide requests you made yourself.",
     "noConcessions": "No concessions here.",
-    "type": "Type"
+    "type": "Type",
+    "downloadPdf": "Download PDF"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -794,9 +822,9 @@
   "reports": {
     "title": "Reports",
     "run": "Run report",
-    "csv": "Export CSV",
-    "pdf": "Print / PDF",
-    "auditHint": "Exports are recorded in the audit log with their filters.",
+    "csv": "CSV",
+    "pdf": "PDF",
+    "auditHint": "Every export is recorded in the audit log. Large exports are prepared in the background.",
     "names": {
       "student-ledger": "Student ledger",
       "outstanding-dues": "Outstanding dues register",
@@ -817,7 +845,21 @@
     "totals": "Total",
     "chooseFilters": "Choose the filters above and run the report.",
     "filters": "Filters",
-    "year": "Academic year"
+    "year": "Academic year",
+    "background": "Export in background",
+    "backgroundCsv": "Large CSV",
+    "backgroundPdf": "Large PDF",
+    "queued": "Export started",
+    "queuedHint": "It’ll appear under “Your exports” when ready.",
+    "exportsTitle": "Your exports",
+    "download": "Download",
+    "status": {
+      "QUEUED": "Queued",
+      "RUNNING": "Preparing",
+      "READY": "Ready",
+      "FAILED": "Failed",
+      "EXPIRED": "Expired"
+    }
   },
   "verify": {
     "title": "Verify a receipt",

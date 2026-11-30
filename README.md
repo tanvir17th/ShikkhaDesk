@@ -24,7 +24,7 @@ packages/
 pnpm install
 cp apps/api/.env.example apps/api/.env   # then set JWT_ACCESS_SECRET
 cp apps/web/.env.example apps/web/.env.local
-pnpm db:up                                # Postgres 17 (:5433) + SeaweedFS S3 (:9010) via docker compose
+pnpm db:up                                # Postgres 17 (:5433) + SeaweedFS S3 (:9010) + Valkey/BullMQ (:6380) via docker compose
 pnpm db:migrate                           # prisma migrate deploy (as schema owner)
 pnpm db:seed                              # 2 tenants + sample users; prints logins
 pnpm dev                                  # web :3000 (/bn/login) · api :4000/api/v1
@@ -37,6 +37,7 @@ API docs (non-production only): http://localhost:4000/api/docs
 | `pnpm build` | shared → tokens → api (prisma generate + nest build) → web |
 | `pnpm test` | unit tests + API integration tests (each run creates, migrates, seeds and drops its **own** throwaway database) |
 | `pnpm typecheck && pnpm lint` | all packages, including API tests |
+| `pnpm e2e` | Playwright browser tests (needs a migrated + seeded DB; reuses running servers — start the API with `THROTTLE_DISABLED=true` or the login limiter trips) |
 | `pnpm --filter @shikkhadesk/api db:reset` | wipe and re-migrate the **dev** DB (run it yourself — Prisma blocks AI agents from resetting databases) |
 
 Seeded logins all use `ShikkhaDesk@2026!` (dev only):
@@ -50,6 +51,18 @@ Seeded logins all use `ShikkhaDesk@2026!` (dev only):
 | rahima.akter@example.test | both tenants | TEACHER + ACADEMIC_COORDINATOR (A), TEACHER (B) |
 | headmaster@ctg-model.test | Chattogram Model School | TENANT_OWNER |
 | 01911000301 (mobile) | Chattogram Model School | GUARDIAN |
+
+## Phase 7 — portal results, period attendance, absence alerts, server PDFs, async exports
+
+| Item | What shipped |
+| --- | --- |
+| Portal results (FR-075 – FR-077) | `GET tenant/portal/students/:id/results` returns **only PUBLISHED** results (filtered in the query; DRAFT/REVIEWED/APPROVED never leave the DB), pinned to the student's own record or the guardian's linked children. Subject marks, assessment-component breakdown, grade/GP, GPA, pass/fail, position, grading scale. One-click official transcript PDF per result. |
+| Subject/period attendance (FR-047) | Attendance screen toggles **Daily roll call ↔ Subject / period**. `GET tenant/attendance/slots` lists the section's timetable periods for that weekday with who may record each and its session state; an "another period" picker covers substitutions. Same fast roll-call UI, keyboard shortcuts and *Mark all present*. |
+| Guardian absence alerts (FR-052, FR-074) | Tenant policy `notifyGuardianOnAbsence` (default **off**; `tenant_settings`, owner-only, audited) on *Settings → Institution*. Submitting a **daily** roll call enqueues one BullMQ job (`absence-<session>`, after commit). The worker re-checks the policy, then alerts only the absent child's **linked** guardians: in-app notification (unique per recipient + event) and SMS / e-mail via provider adapters (`SMS_PROVIDER`/`EMAIL_PROVIDER`, `mock` in dev), each logged in `delivery_attempts` with a **masked** destination. Re-runs never duplicate; failed sends are retried alone (atomic claim). |
+| Server-side PDFs (FR-060, FR-066, FR-081) | Headless Chromium (`playwright-core`) renders escaped HTML templates with **embedded Noto Sans / Noto Sans Bengali** (correct Bangla shaping), JS disabled and all network blocked. Transcripts (staff + portal), money receipts with verification QR (staff + portal) and report PDFs (≤ 2,000 rows). Every generated document is audited (`document.generated`). Set `PDF_CHROMIUM_PATH` in containers. |
+| Async exports (FR-082/083, NFR-023) | `POST tenant/exports` → `export_jobs` row (RLS: **requester-only**) → BullMQ worker rebuilds the requester's permissions at run time, writes CSV/PDF to **private** object storage, marks READY and audits `report.exported`. `POST tenant/exports/:id/download` returns a 5-minute presigned link (audited). Reports UI downloads small results directly and hands > 500 rows to the queue; "Your exports" panel polls until ready. Files expire after `EXPORT_RETENTION_HOURS`. |
+
+Workers run inside the API process (`JOBS_WORKER_ENABLED=false` on web-only replicas). Tests use their own `QUEUE_PREFIX`, so a running dev API never picks up test jobs.
 
 ## Phase 6 — admissions, timetable, notices, portals, acceptance suite
 
@@ -199,7 +212,7 @@ A test fails if any table with `tenant_id` lacks forced RLS.
 - Malware scanning adapter for uploads (files are marked `NOT_SCANNED` until one exists).
 - Section transfers within a year and roll re-numbering tools.
 - Redis-backed rate limiting + principal cache before running more than one API instance.
-- Email/SMS provider adapters for `NotificationPort` (dev uses an in-memory outbox).
+- Real SMS / e-mail gateway adapters behind `MessageProvider` (Phase 7 ships the mock + delivery log); reuse them for `NotificationPort`.
 - Replace the placeholder logo SVG (`apps/web/src/components/brand/logo.tsx`) with the official vector.
 - Server-side tenant resolution from subdomain → inline `tenantThemeCss()` in `<head>`.
 - Prisma 7.10's pg adapter logs a harmless `pg` deprecation warning for nested reads inside transactions (upstream).
@@ -208,6 +221,7 @@ A test fails if any table with `tenant_id` lacks forced RLS.
 - Public receipt verification is rate-limited per caller IP; behind the web relay that is the web server's IP — set `trust proxy` and forward the client IP before production.
 - Online fee payment from the portals (gateway initiation is staff-only today).
 - Portal login invitations: linking a student or guardian record to a login is a seed or admin action; a self-service invite flow is next.
-- SMS/push delivery of notifications (in-app only for now; `NotificationPort` is ready for adapters).
+- Absence alerts for attendance *corrections* to ABSENT after submission, and a delivery-log viewer for admins.
+- Scheduled cleanup job that deletes expired export files from object storage (they are already unreachable after expiry).
 - Bell schedule and room editors in the UI (API ready; seeded data covers the demo).
 - Partial reversals (current reversals are always for the full payment).

@@ -62,13 +62,26 @@ export class ObjectStorage implements OnModuleInit {
     });
   }
 
-  presignGet(key: string, fileName: string, contentType: string, inline = true) {
+  presignGet(key: string, fileName: string, contentType: string, inline = true, expiresIn = DOWNLOAD_URL_TTL) {
     const disposition = `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(fileName)}`;
     return getSignedUrl(
       this.s3,
       new GetObjectCommand({ Bucket: this.bucket, Key: key, ResponseContentDisposition: disposition, ResponseContentType: contentType }),
-      { expiresIn: DOWNLOAD_URL_TTL },
+      { expiresIn },
     );
+  }
+
+  /** Server-side write (generated exports). The bucket stays private. */
+  async put(key: string, body: Uint8Array | string, contentType: string) {
+    await this.s3.send(new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: body, ContentType: contentType, CacheControl: "private, no-store" }));
+  }
+
+  /** Whole object, refusing anything larger than `maxBytes` (used for logos in PDFs). */
+  async getBytes(key: string, maxBytes: number): Promise<Uint8Array | null> {
+    const h = await this.head(key);
+    if (!h || h.size > maxBytes) return null;
+    const r = await this.s3.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+    return (await r.Body?.transformToByteArray()) ?? null;
   }
 
   async head(key: string) {

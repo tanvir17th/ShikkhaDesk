@@ -10,10 +10,13 @@ import {
   type EngineSubject,
   type ResultStatus,
   type StudentOutcome,
+  type SubjectOutcome,
 } from "@shikkhadesk/shared";
 import type { z } from "zod";
 import type { markEntrySchema, resultRevisionSchema, resultTransitionSchema } from "@shikkhadesk/shared";
 import { NotificationsService } from "../communication/notifications.service.js";
+import { DocumentsService } from "../pdf/documents.service.js";
+import type { PdfLang } from "../pdf/templates.js";
 import { AuditService } from "../audit/audit.service.js";
 import { hasTeachingAssignment } from "../academic/teaching-scope.js";
 import { can } from "../authz/access-policy.js";
@@ -36,6 +39,7 @@ export class ExamsService {
     private readonly db: TenantDb,
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
+    private readonly documents: DocumentsService,
   ) {}
 
   // ── Setup (FR-053/054) ──────────────────────────────────────────────────────
@@ -423,43 +427,80 @@ export class ExamsService {
     return this.db.run(async (tx) => {
       const student = await loadStudentFor(tx, p, studentId, "student.read");
       const staff = can(p, "result.approve", { institutionId: student.institutionId }) || can(p, "exam.manage", { institutionId: student.institutionId });
-      const results = await tx.result.findMany({
-        where: { studentId, ...(examId ? { examClass: { examId } } : {}), ...(staff ? {} : { examClass: { resultStatus: "PUBLISHED", ...(examId ? { examId } : {}) } }) },
-        orderBy: { computedAt: "desc" },
-        include: {
-          enrollment: { select: { rollNo: true, section: { select: { name: true, nameBn: true, campus: { select: { name: true } } } }, academicYear: { select: { name: true } } } },
-          gradingVersion: { include: { bands: true, gradingScale: { select: { name: true, maxGradePoint: true } } } },
-          examClass: { select: { id: true, resultStatus: true, publishedAt: true, class: { select: { name: true, nameBn: true } }, exam: { select: { id: true, code: true, name: true, nameBn: true, startDate: true, endDate: true } } } },
-        },
-      });
-      const inst = await tx.institution.findUniqueOrThrow({ where: { id: student.institutionId }, select: { name: true, nameBn: true, eiin: true, addressLine: true, district: true, logoFileId: true } });
-      // Result rows keep a snapshot of subject codes/names; localised names come from the catalog.
-      const subjectIds = [...new Set(results.flatMap((r) => (r.subjects as unknown as { subjectId: string }[]).map((s) => s.subjectId)))];
-      const subjectNames = Object.fromEntries((await tx.subject.findMany({ where: { id: { in: subjectIds } }, select: { id: true, name: true, nameBn: true } })).map((s) => [s.id, { name: s.name, nameBn: s.nameBn }]));
-      const profile = await tx.student.findUniqueOrThrow({ where: { id: studentId }, select: { fullName: true, fullNameBn: true, studentNo: true, dateOfBirth: true, guardians: { where: { isPrimary: true }, select: { guardian: { select: { fullName: true } } } } } });
-      return {
-        institution: inst,
-        subjectNames,
-        student: { ...profile, dateOfBirth: fromDate(profile.dateOfBirth), guardianName: profile.guardians[0]?.guardian.fullName ?? null, guardians: undefined },
-        transcripts: results.map((r) => ({
-          ...(serialize({
-            resultId: r.id, gpa: r.gpa, letter: r.letter, isPass: r.isPass, rank: r.rank, totalObtained: r.totalObtained, totalFull: r.totalFull,
-            percentage: r.percentage, revision: r.revision, computedAt: r.computedAt,
-          }) as object),
-          status: r.examClass.resultStatus,
-          publishedAt: r.examClass.publishedAt,
-          exam: serialize(r.examClass.exam),
-          class: r.examClass.class,
-          section: r.enrollment.section,
-          rollNo: r.enrollment.rollNo,
-          academicYear: r.enrollment.academicYear.name,
-          subjects: r.subjects,
-          grading: {
-            scale: r.gradingVersion.gradingScale.name, version: r.gradingVersion.version, maxGradePoint: r.gradingVersion.gradingScale.maxGradePoint.toNumber(),
-            bands: r.gradingVersion.bands.map((b) => ({ letter: b.letter, minPercent: b.minPercent.toNumber(), gradePoint: b.gradePoint.toNumber(), isPass: b.isPass })).sort((a, b) => b.minPercent - a.minPercent),
-          },
-        })),
-      };
+      return buildTranscript(tx, studentId, { examId, publishedOnly: !staff });
     });
   }
+
+  /** Server-side PDF of the mark sheet(s). Generating an official document is audited. */
+  async transcriptPdf(p: Principal, studentId: string, examId: string | undefined, lang: PdfLang) {
+    const { data, logo } = await this.db.run(async (tx) => {
+      const student = await loadStudentFor(tx, p, studentId, "student.read");
+      const staff = can(p, "result.approve", { institutionId: student.institutionId }) || can(p, "exam.manage", { institutionId: student.institutionId });
+      const data = await buildTranscript(tx, studentId, { examId, publishedOnly: !staff });
+      if (!data.transcripts.length) throw new AppException("NOT_FOUND", "No results to print for this student.");
+      await this.audit.inTenant(tx, {
+        tenantId: student.tenantId, action: "document.generated", targetType: "student", targetId: studentId,
+        metadata: { document: "transcript", format: "pdf", examId: examId ?? null, results: data.transcripts.length, unpublished: data.transcripts.filter((t) => t.status !== "PUBLISHED").length },
+      });
+      return { data, logo: await this.documents.logo(tx, data.institution.logoFileId) };
+    });
+    return { pdf: await this.documents.transcript(data, lang, logo), fileName: `transcript-${data.student.studentNo}.pdf` };
+  }
 }
+
+/**
+ * Mark-sheet data for one student (FR-060 staff view, FR-077 portal, PDF transcripts).
+ * `publishedOnly` hides every result whose class result isn't PUBLISHED (BR-006) — the
+ * portal ALWAYS passes true. Caller is responsible for the access check on the student.
+ */
+export async function buildTranscript(tx: AppTx, studentId: string, opts: { examId?: string; resultId?: string; publishedOnly: boolean }) {
+  const examClass: Prisma.ExamClassWhereInput = {
+    ...(opts.publishedOnly ? { resultStatus: "PUBLISHED" } : {}),
+    ...(opts.examId ? { examId: opts.examId } : {}),
+  };
+  const results = await tx.result.findMany({
+    where: { studentId, ...(opts.resultId ? { id: opts.resultId } : {}), examClass },
+    orderBy: { computedAt: "desc" },
+    include: {
+      enrollment: { select: { rollNo: true, section: { select: { name: true, nameBn: true, campus: { select: { name: true } } } }, academicYear: { select: { name: true } } } },
+      gradingVersion: { include: { bands: true, gradingScale: { select: { name: true, maxGradePoint: true } } } },
+      examClass: { select: { id: true, resultStatus: true, publishedAt: true, class: { select: { name: true, nameBn: true } }, exam: { select: { id: true, code: true, name: true, nameBn: true, startDate: true, endDate: true } } } },
+    },
+  });
+  const profile = await tx.student.findUniqueOrThrow({
+    where: { id: studentId },
+    select: { institutionId: true, fullName: true, fullNameBn: true, studentNo: true, dateOfBirth: true, guardians: { where: { isPrimary: true }, select: { guardian: { select: { fullName: true } } } } },
+  });
+  const inst = await tx.institution.findUniqueOrThrow({ where: { id: profile.institutionId }, select: { name: true, nameBn: true, eiin: true, addressLine: true, district: true, phone: true, email: true, logoFileId: true } });
+  // Result rows keep a snapshot of subject codes/names; localised names come from the catalog.
+  const outcomes = results.flatMap((r) => r.subjects as unknown as SubjectOutcome[]);
+  const subjectIds = [...new Set(outcomes.map((s) => s.subjectId))];
+  const componentIds = [...new Set(outcomes.flatMap((s) => s.components.map((c) => c.id)))];
+  const subjectNames = Object.fromEntries((await tx.subject.findMany({ where: { id: { in: subjectIds } }, select: { id: true, name: true, nameBn: true } })).map((s) => [s.id, { name: s.name, nameBn: s.nameBn }]));
+  const componentNames = Object.fromEntries((await tx.assessmentComponent.findMany({ where: { id: { in: componentIds } }, select: { id: true, name: true } })).map((c) => [c.id, c.name]));
+  return {
+    institution: inst,
+    subjectNames,
+    componentNames,
+    student: { fullName: profile.fullName, fullNameBn: profile.fullNameBn, studentNo: profile.studentNo, dateOfBirth: fromDate(profile.dateOfBirth), guardianName: profile.guardians[0]?.guardian.fullName ?? null },
+    transcripts: results.map((r) => ({
+      ...(serialize({
+        resultId: r.id, gpa: r.gpa, letter: r.letter, isPass: r.isPass, rank: r.rank, totalObtained: r.totalObtained, totalFull: r.totalFull,
+        percentage: r.percentage, revision: r.revision, computedAt: r.computedAt,
+      }) as { resultId: string; gpa: number; letter: string; isPass: boolean; rank: number | null; totalObtained: number; totalFull: number; percentage: number; revision: number; computedAt: string }),
+      status: r.examClass.resultStatus,
+      publishedAt: r.examClass.publishedAt,
+      exam: serialize(r.examClass.exam) as { id: string; code: string; name: string; nameBn: string | null; startDate: string; endDate: string },
+      class: r.examClass.class,
+      section: r.enrollment.section,
+      rollNo: r.enrollment.rollNo,
+      academicYear: r.enrollment.academicYear.name,
+      subjects: r.subjects as unknown as SubjectOutcome[],
+      grading: {
+        scale: r.gradingVersion.gradingScale.name, version: r.gradingVersion.version, maxGradePoint: r.gradingVersion.gradingScale.maxGradePoint.toNumber(),
+        bands: r.gradingVersion.bands.map((b) => ({ letter: b.letter, minPercent: b.minPercent.toNumber(), gradePoint: b.gradePoint.toNumber(), isPass: b.isPass })).sort((a, b) => b.minPercent - a.minPercent),
+      },
+    })),
+  };
+}
+export type TranscriptData = Awaited<ReturnType<typeof buildTranscript>>;

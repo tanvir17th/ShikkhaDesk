@@ -137,7 +137,9 @@ describe("timetable & conflict detection (FR-044 – FR-046)", () => {
   });
 
   it("refuses break periods; teachers can read but not edit; routines are tenant-scoped", async () => {
-    const e = await db.timetableEntry.findFirstOrThrow({ where: { tenantId: fx.a.id } });
+    // A routine on the teacher's own campus (their TEACHER role is campus-scoped).
+    const mine = await ensureTeacher(db, PURE_TEACHER);
+    const e = await db.timetableEntry.findFirstOrThrow({ where: { tenantId: fx.a.id, section: { campusId: mine.section.campusId } }, orderBy: [{ sectionId: "asc" }, { dayOfWeek: "asc" }, { period: "asc" }] });
     await api(app).put(`${T}/timetable/entries`).set(bearer(owner)).send({ academicYearId: e.academicYearId, sectionId: e.sectionId, dayOfWeek: 0, period: 4, subjectId: e.subjectId }).expect(400);
     const routine = await api(app).get(`${T}/timetable/sections/${e.sectionId}?academicYearId=${e.academicYearId}`).set(bearer(teacher)).expect(200);
     expect(routine.body.canManage).toBe(false);

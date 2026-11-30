@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, Loader2, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { campusSchema, departmentSchema, INSTITUTION_TYPE, institutionProfileSchema } from "@shikkhadesk/shared";
+import { campusSchema, departmentSchema, INSTITUTION_TYPE, institutionProfileSchema, type TenantSettings } from "@shikkhadesk/shared";
 import { ErrorBlock, Field, LoadingBlock, PageBody, PageHeader, Section, toastError } from "@/components/app/page";
 import { FormDialog } from "@/components/app/simple-dialog";
 import { LogoMark } from "@/components/brand/logo";
@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { api } from "@/lib/client/api";
 import { useZodForm } from "@/lib/client/form";
 import { useApiMutation } from "@/lib/client/mutate";
@@ -32,6 +33,7 @@ export default function InstitutionSettingsPage() {
         {!q.data ? q.error ? <ErrorBlock error={q.error} onRetry={() => q.refetch()} /> : <LoadingBlock rows={8} /> : (
           <>
             <ProfileForm inst={q.data} />
+            <Policies />
             <div className="grid gap-4 lg:grid-cols-2">
               <Campuses inst={q.data} />
               <Departments inst={q.data} />
@@ -40,6 +42,50 @@ export default function InstitutionSettingsPage() {
         )}
       </PageBody>
     </>
+  );
+}
+
+/** Tenant-level policies (FR-052). Owners change them; admins can see them. */
+function Policies() {
+  const t = useTranslations("institution");
+  const can = useCan();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["tenant-settings"], enabled: can("tenant.settings.read"), queryFn: () => api<TenantSettings>("tenant/settings") });
+  const [saving, setSaving] = useState(false);
+  if (!can("tenant.settings.read")) return null;
+  const readOnly = !can("tenant.settings.manage");
+  const update = async (patch: Partial<TenantSettings>) => {
+    setSaving(true);
+    try {
+      qc.setQueryData(["tenant-settings"], await api<TenantSettings>("tenant/settings", { method: "PATCH", body: patch }));
+      toast.success(t("policySaved"));
+    } catch (e) {
+      toastError(e);
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Section title={t("policies")}>
+      {!q.data ? (
+        q.error ? <ErrorBlock error={q.error} onRetry={() => q.refetch()} /> : <LoadingBlock rows={1} />
+      ) : (
+        <div className="flex items-start gap-4 px-4 py-4">
+          <div className="min-w-0 flex-1">
+            <label htmlFor="p-absence" className="text-sm font-medium">{t("absenceAlerts")}</label>
+            <p id="p-absence-hint" className="mt-0.5 text-xs text-muted-foreground">{t("absenceAlertsHint")}</p>
+            {readOnly && <p className="mt-1 text-xs text-muted-foreground">{t("ownerOnly")}</p>}
+          </div>
+          <Switch
+            id="p-absence"
+            aria-describedby="p-absence-hint"
+            checked={q.data.notifyGuardianOnAbsence}
+            disabled={readOnly || saving}
+            onCheckedChange={(v) => void update({ notifyGuardianOnAbsence: v })}
+          />
+        </div>
+      )}
+    </Section>
   );
 }
 

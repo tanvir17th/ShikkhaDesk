@@ -8,7 +8,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { routing } from "@/i18n/routing";
 import { QueryProvider } from "@/lib/client/providers";
-import { PREFS_SCRIPT } from "@/lib/prefs/preferences";
+import { PrefsScript } from "@/lib/prefs/prefs-script";
 import "../globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "swap" });
@@ -46,7 +46,7 @@ export default async function LocaleLayout({ children }: Readonly<{ children: Re
       className={`${inter.variable} ${notoBengali.variable} ${jetbrainsMono.variable} h-full`}
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: PREFS_SCRIPT }} />
+        <PrefsScript />
       </head>
       <body className="min-h-full">
         <NextIntlClientProvider>
