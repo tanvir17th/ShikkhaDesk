@@ -14,6 +14,10 @@ const CONSTRAINTS: Record<string, { code: ErrorCode; message: string }> = {
   enrollments_roll_unique: { code: "CONFLICT", message: "This roll number is already taken in the section." },
   enrollments_one_active_per_student: { code: "CONFLICT", message: "The student already has an active enrollment." },
   student_guardians_one_primary: { code: "CONFLICT", message: "The student already has a primary guardian." },
+  attendance_sessions_unique_key: { code: "CONFLICT", message: "Attendance for this class, date and period already exists." },
+  attendance_date_in_year: { code: "VALIDATION_FAILED", message: "The date must fall within the academic year." },
+  marks_within_max: { code: "VALIDATION_FAILED", message: "A mark exceeds the component’s maximum." },
+  results_stale: { code: "CONFLICT", message: "Marks changed after results were computed. Recompute before review." },
   students_birth_reg_format: { code: "VALIDATION_FAILED", message: "Birth registration number must have 17 digits." },
 };
 
@@ -22,6 +26,11 @@ const GUARDS: [RegExp, { code: ErrorCode; message: string }][] = [
   [/published grading version|retired grading version|grade bands of a published/, { code: "CONFLICT", message: "Published grading versions are frozen. Create a new version instead." }],
   [/term must fall within/, CONSTRAINTS.terms_within_year!],
   [/is append-only/, { code: "CONFLICT", message: "History records can’t be changed." }],
+  [/submitted attendance/, { code: "CONFLICT", message: "Submitted attendance changes only through a correction with a reason." }],
+  [/marks are locked|results are frozen/, { code: "CONFLICT", message: "Marks and results are locked at this stage. Published results change only through a revision." }],
+  [/correction is stale/, { code: "CONFLICT", message: "Someone changed this record a moment ago. Reload and try again." }],
+  [/result status cannot go/, { code: "CONFLICT", message: "That result status change isn’t allowed." }],
+  [/exam structure is locked|components with entered marks/, { code: "CONFLICT", message: "The exam structure is locked once marks exist or results leave draft." }],
 ];
 
 export function mapDatabaseError(err: unknown): { code: ErrorCode; message: string } | null {

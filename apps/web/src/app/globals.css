@@ -123,3 +123,16 @@
     padding-block: 0;
   }
 }
+
+/* Printing (mark sheets, transcripts): A4, no app chrome, natural page flow. */
+@page {
+  size: A4;
+  margin: 12mm;
+}
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    height: auto !important;
+  }
+}

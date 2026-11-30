@@ -11,6 +11,7 @@ import { createControlClient } from "../src/database/prisma.factory.js";
 import { PasswordService } from "../src/identity/password.service.js";
 import { provisionTenant, syncPermissionCatalog } from "../src/platform/provisioning.js";
 import { seedAcademics } from "./seed-academics.js";
+import { seedAssessments } from "./seed-assessments.js";
 
 export const SEED_PASSWORD = "ShikkhaDesk@2026!";
 
@@ -26,6 +27,7 @@ async function main() {
   if ((await db.tenant.count()) === 0) await seedIdentity();
   else console.log("Identity seed skipped: tenants already present.");
   await seedAcademics(db);
+  await seedAssessments(db);
 }
 
 async function seedIdentity() {

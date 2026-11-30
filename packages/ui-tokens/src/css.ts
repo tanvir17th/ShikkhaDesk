@@ -18,6 +18,8 @@ export function buildThemeCss(): string {
     `:root {\n${brandVars}\n}`,
     block(":root, .light", "light", light),
     block(".dark", "dark", dark),
+    // Printouts (mark sheets, receipts) are always light, even from dark mode.
+    `@media print {\n${block(".dark, .light", "light", light).replace(/^/gm, "  ")}\n}`,
     "",
   ].join("\n\n");
 }

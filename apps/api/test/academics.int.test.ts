@@ -108,8 +108,9 @@ describe("versioned grading (FR-022, BR-005)", () => {
     const stricter = BD_GPA5_BANDS.map((b) => (b.letter === "D" ? { ...b, minPercent: 35 } : b));
     const v2 = await api(app).post(`/api/v1/tenant/grading-scales/${scale.id}/versions`).set(bearer(ownerA)).send({ bands: stricter, effectiveFrom: "2027-01-01" }).expect(201);
     await api(app).post(`/api/v1/tenant/grading-versions/${v2.body.id}/publish`).set(bearer(ownerA)).expect(200);
-    const statuses = await db.gradingScaleVersion.findMany({ where: { gradingScaleId: scale.id }, orderBy: { version: "asc" }, select: { status: true } });
-    expect(statuses.map((s) => s.status)).toEqual(["RETIRED", "PUBLISHED"]);
+    const statuses = await db.gradingScaleVersion.findMany({ where: { gradingScaleId: scale.id }, orderBy: { version: "asc" }, select: { id: true, status: true } });
+    expect(statuses.filter((s) => s.status === "PUBLISHED").map((s) => s.id)).toEqual([v2.body.id]);
+    expect(statuses.find((s) => s.status !== "PUBLISHED" && s.status !== "RETIRED")).toBeUndefined();
   });
 
   it("rejects invalid band sets (gap at 0%, grade point above the scale max)", async () => {

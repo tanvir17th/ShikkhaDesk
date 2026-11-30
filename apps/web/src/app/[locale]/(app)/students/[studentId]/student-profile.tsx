@@ -24,6 +24,7 @@ import { useToday } from "@/lib/client/today";
 
 export function StudentProfileView({ studentId }: { studentId: string }) {
   const t = useTranslations("students");
+  const tt = useTranslations("transcript");
   const lang = useLocale();
   const q = useQuery({ queryKey: ["student", studentId], queryFn: () => api<StudentProfile>(`tenant/students/${studentId}`) });
   if (q.isLoading) return <LoadingBlock rows={10} />;
@@ -62,6 +63,7 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
             <TabsTrigger value="guardians">{t("guardians")}</TabsTrigger>
             <TabsTrigger value="enrollments">{t("enrollmentHistory")}</TabsTrigger>
             <TabsTrigger value="history">{t("statusHistory")}</TabsTrigger>
+            <TabsTrigger value="results">{tt("results")} · {tt("attendance")}</TabsTrigger>
           </TabsList>
           <TabsContent value="overview" className="mt-4 grid gap-4 lg:grid-cols-2">
             <Section title={t("overview")}>
@@ -128,6 +130,9 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
                 ))}
               </ol>
             </Section>
+          </TabsContent>
+          <TabsContent value="results" className="mt-4">
+            <ResultsAndAttendance studentId={s.id} />
           </TabsContent>
           <TabsContent value="history" className="mt-4">
             <Section title={t("statusHistory")}>
@@ -351,5 +356,51 @@ function LinkGuardianDialog({ studentId }: { studentId: string }) {
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Attendance (current year) + published results with links to printable mark sheets. */
+function ResultsAndAttendance({ studentId }: { studentId: string }) {
+  const tt = useTranslations("transcript");
+  const ta = useTranslations("attendance");
+  const ts = useTranslations("attendance.statuses");
+  const lang = useLocale();
+  const att = useQuery({ queryKey: ["student-att", studentId], queryFn: () => api<{ academicYear: { name: string }; present: number; absent: number; late: number; excused: number; percent: number | null } | null>(`tenant/attendance/students/${studentId}`) });
+  const res = useQuery({ queryKey: ["transcript", studentId, undefined], queryFn: () => api<{ transcripts: { resultId: string; gpa: number; letter: string; isPass: boolean; status: string; exam: { id: string; name: string; nameBn: string | null }; class: { name: string } }[] }>(`tenant/students/${studentId}/transcript`) });
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Section title={`${tt("attendance")}${att.data ? ` · ${att.data.academicYear.name}` : ""}`}>
+        {att.isLoading ? <LoadingBlock rows={2} /> : !att.data ? <p className="p-4 text-sm text-muted-foreground">—</p> : (
+          <div className="grid grid-cols-5 gap-2 p-4 text-center text-sm">
+            {(["PRESENT", "ABSENT", "LATE", "EXCUSED"] as const).map((k) => (
+              <div key={k} className="rounded-lg border p-2">
+                <p className="text-lg font-semibold tabular-nums">{att.data![k.toLowerCase() as "present"]}</p>
+                <p className="text-xs text-muted-foreground">{ts(k)}</p>
+              </div>
+            ))}
+            <div className="rounded-lg border p-2">
+              <p className="text-lg font-semibold tabular-nums">{att.data.percent == null ? "—" : `${att.data.percent}%`}</p>
+              <p className="text-xs text-muted-foreground">{ta("percent")}</p>
+            </div>
+          </div>
+        )}
+      </Section>
+      <Section title={tt("results")}>
+        {res.isLoading ? <LoadingBlock rows={2} /> : !res.data?.transcripts.length ? <p className="p-4 text-sm text-muted-foreground">{tt("none")}</p> : (
+          <ul className="divide-y text-sm">
+            {res.data.transcripts.map((r) => (
+              <li key={r.resultId}>
+                <Link href={`/students/${studentId}/transcript?exam=${r.exam.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-accent">
+                  <span className="flex-1">{lang === "bn" && r.exam.nameBn ? r.exam.nameBn : r.exam.name} <span className="text-muted-foreground">· {r.class.name}</span></span>
+                  <span className="tabular-nums">{tt("gpa")} {r.gpa.toFixed(2)}</span>
+                  <Badge variant={r.isPass ? "success" : "destructive"} className="font-mono">{r.letter}</Badge>
+                  {r.status !== "PUBLISHED" && <Badge variant="warning">{r.status}</Badge>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+    </div>
   );
 }

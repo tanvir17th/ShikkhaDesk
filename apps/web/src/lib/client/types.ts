@@ -45,3 +45,32 @@ export interface InstitutionDetail {
   id: string; code: string; name: string; nameBn: string | null; type: string; eiin: string | null; phone: string | null; email: string | null; website: string | null;
   addressLine: string | null; district: string | null; timezone: string; logoFileId: string | null; campuses: Campus[]; departments: Department[]; _count: { students: number; classes: number };
 }
+
+export interface ExamListItem {
+  id: string; code: string; name: string; nameBn: string | null; startDate: string; endDate: string;
+  academicYear: { id: string; name: string }; term: { id: string; name: string; nameBn: string | null } | null;
+  gradingVersion: { version: number; gradingScale: { code: string; name: string } };
+  classes: { id: string; resultStatus: string; class: { id: string; code: string; name: string; nameBn: string | null }; _count: { results: number } }[];
+}
+export interface ExamComponent { id: string; code: string; name: string; maxMarks: number; passMarks: number | null; weight: number; entered?: number }
+export interface ExamClassDetail {
+  id: string; resultStatus: "DRAFT" | "REVIEWED" | "APPROVED" | "PUBLISHED"; publishedAt: string | null; resultsComputedAt: string | null; marksChangedAt: string | null;
+  exam: { id: string; code: string; name: string; nameBn: string | null; startDate: string; endDate: string; academicYear: { name: string } };
+  grading: { scale: string; version: number; bands: { letter: string; minPercent: number; gradePoint: number; isPass: boolean }[] };
+  class: { id: string; code: string; name: string; nameBn: string | null };
+  sections: { id: string; name: string; nameBn: string | null; campus: { name: string } }[];
+  students: number;
+  subjects: { id: string; subjectId: string; code: string; name: string; nameBn: string | null; isOptional: boolean; components: ExamComponent[]; entered: number; expected: number }[];
+  can: { manage: boolean; compute: boolean; approve: boolean; publish: boolean };
+}
+export interface MarksSheet {
+  status: string; canEdit: boolean;
+  subject: { id: string; code: string; name: string; nameBn: string | null; isOptional: boolean };
+  components: ExamComponent[];
+  students: { id: string; studentNo: string; fullName: string; fullNameBn: string | null; rollNo: number | null; marks: Record<string, { value: number | null; isAbsent: boolean } | null> }[];
+}
+export interface ResultRow {
+  id: string; studentId: string; gpa: number; letter: string; isPass: boolean; rank: number | null; totalObtained: number; totalFull: number; percentage: number; revision: number;
+  student: { id: string; studentNo: string; fullName: string; fullNameBn: string | null }; enrollment: { rollNo: number | null; section: { name: string } };
+  subjects: { code: string; missing: number }[];
+}

@@ -136,6 +136,7 @@ export function tenantThemeCss(result: TenantAccentResult): string {
   return [
     `:root[data-brand], :root[data-brand] .light {\n${declarations(result.light)}\n}`,
     `:root[data-brand].dark, :root[data-brand] .dark {\n${declarations(result.dark)}\n}`,
+    `@media print {\n  :root[data-brand].dark, :root[data-brand] .dark {\n${declarations(result.light)}\n  }\n}`,
   ].join("\n");
 }
 

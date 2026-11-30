@@ -158,7 +158,8 @@ async function seedTenant(db: ControlPrismaClient, tenantId: string, slug: strin
   // Assignments for 2026: class teacher + one subject per teacher on their campus.
   const subjectFor: Record<string, string> = { Physics: "PHY", Mathematics: "MATH", Bangla: "BAN1", Accounting: "ACC", Science: "GSCI", English: "ENG1" };
   for (const [i, t] of teachers.entries()) {
-    const own = sections.filter((s) => s.campusId === t.campusId && (subjectFor[t.specialization] !== "ACC" ? true : s.classCode === "XI-BUS"));
+    // Skip sections the seed leaves empty (DIC Class 6, CMS Class 1) so class teachers have students.
+    const own = sections.filter((s) => s.campusId === t.campusId && !["C6", "C1"].includes(s.classCode) && (subjectFor[t.specialization] !== "ACC" ? true : s.classCode === "XI-BUS"));
     const classSection = own[i % own.length];
     if (!classSection) continue;
     await db.teacherAssignment.create({ data: { tenantId, teacherId: t.id, academicYearId: y2026.id, sectionId: classSection.id, role: "CLASS_TEACHER", effectiveFrom: d("2026-01-01") } });

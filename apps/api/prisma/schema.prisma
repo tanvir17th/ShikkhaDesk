@@ -111,40 +111,51 @@ model Tenant {
   updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
   archivedAt    DateTime?    @map("archived_at") @db.Timestamptz(3)
 
-  subscriptions        Subscription[]
-  memberships          Membership[]
-  roles                Role[]
-  institutions         Institution[]
-  auditLogs            AuditLog[]
-  refreshTokens        RefreshToken[]
-  saasInvoices         SaasInvoice[]
-  entitlements         SubscriptionEntitlement[]
-  campuses             Campus[]
-  membershipRole       MembershipRole[]
-  rolePermission       RolePermission[]
+  subscriptions         Subscription[]
+  memberships           Membership[]
+  roles                 Role[]
+  institutions          Institution[]
+  auditLogs             AuditLog[]
+  refreshTokens         RefreshToken[]
+  saasInvoices          SaasInvoice[]
+  entitlements          SubscriptionEntitlement[]
+  campuses              Campus[]
+  membershipRole        MembershipRole[]
+  rolePermission        RolePermission[]
   // Phase 3
-  departments          Department[]
-  academicYears        AcademicYear[]
-  terms                Term[]
-  classes              SchoolClass[]
-  sections             Section[]
-  subjects             Subject[]
-  classSubjects        ClassSubject[]
-  gradingScales        GradingScale[]
-  gradingVersions      GradingScaleVersion[]
-  gradeBands           GradeBand[]
-  employees            Employee[]
-  teachers             TeacherProfile[]
-  teacherAssignments   TeacherAssignment[]
-  students             Student[]
-  studentStatusHistory StudentStatusHistory[]
-  emergencyContacts    EmergencyContact[]
-  guardians            Guardian[]
-  studentGuardians     StudentGuardian[]
-  enrollments          Enrollment[]
-  files                FileAsset[]
-  importJobs           ImportJob[]
-  counters             TenantCounter[]
+  departments           Department[]
+  academicYears         AcademicYear[]
+  terms                 Term[]
+  classes               SchoolClass[]
+  sections              Section[]
+  subjects              Subject[]
+  classSubjects         ClassSubject[]
+  gradingScales         GradingScale[]
+  gradingVersions       GradingScaleVersion[]
+  gradeBands            GradeBand[]
+  employees             Employee[]
+  teachers              TeacherProfile[]
+  teacherAssignments    TeacherAssignment[]
+  students              Student[]
+  studentStatusHistory  StudentStatusHistory[]
+  emergencyContacts     EmergencyContact[]
+  guardians             Guardian[]
+  studentGuardians      StudentGuardian[]
+  enrollments           Enrollment[]
+  files                 FileAsset[]
+  importJobs            ImportJob[]
+  counters              TenantCounter[]
+  // Phase 4
+  attendanceSessions    AttendanceSession[]
+  attendanceRecords     AttendanceRecord[]
+  attendanceCorrections AttendanceCorrection[]
+  exams                 Exam[]
+  examClasses           ExamClass[]
+  examSubjects          ExamSubject[]
+  assessmentComponents  AssessmentComponent[]
+  marks                 Mark[]
+  results               Result[]
+  resultRevisions       ResultRevision[]
 
   @@map("tenants")
 }
@@ -317,6 +328,7 @@ model Institution {
   subjects        Subject[]
   gradingScales   GradingScale[]
   students        Student[]
+  exams           Exam[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -334,11 +346,12 @@ model Campus {
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  institution     Institution      @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
+  tenant          Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  institution     Institution         @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
   membershipRoles MembershipRole[]
   sections        Section[]
   employees       Employee[]
+  attendance      AttendanceSession[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -699,6 +712,8 @@ model AcademicYear {
   enrollments Enrollment[]
   assignments TeacherAssignment[]
   importJobs  ImportJob[]
+  attendance  AttendanceSession[]
+  exams       Exam[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, institutionId, name])
@@ -719,6 +734,7 @@ model Term {
 
   tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   academicYear AcademicYear @relation(fields: [tenantId, academicYearId], references: [tenantId, id], onDelete: Cascade)
+  exams        Exam[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, academicYearId, sequence])
@@ -745,6 +761,7 @@ model SchoolClass {
   sections    Section[]
   subjects    ClassSubject[]
   enrollments Enrollment[]
+  examClasses ExamClass[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, institutionId, code])
@@ -768,6 +785,7 @@ model Section {
   campus      Campus              @relation(fields: [tenantId, campusId], references: [tenantId, id], onDelete: Restrict)
   enrollments Enrollment[]
   assignments TeacherAssignment[]
+  attendance  AttendanceSession[]
 
   @@unique([tenantId, id])
   /// Lets enrollments reference (tenant, class, section) so a section can't belong to another class.
@@ -788,10 +806,12 @@ model Subject {
   createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  institution Institution         @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
-  classes     ClassSubject[]
-  assignments TeacherAssignment[]
+  tenant       Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  institution  Institution         @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
+  classes      ClassSubject[]
+  assignments  TeacherAssignment[]
+  attendance   AttendanceSession[]
+  examSubjects ExamSubject[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, institutionId, code])
@@ -849,6 +869,8 @@ model GradingScaleVersion {
   tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   gradingScale GradingScale @relation(fields: [tenantId, gradingScaleId], references: [tenantId, id], onDelete: Restrict)
   bands        GradeBand[]
+  exams        Exam[]
+  results      Result[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, gradingScaleId, version])
@@ -985,6 +1007,10 @@ model Student {
   enrollments       Enrollment[]
   statusHistory     StudentStatusHistory[]
   emergencyContacts EmergencyContact[]
+  attendance        AttendanceRecord[]
+  marks             Mark[]
+  results           Result[]
+  resultRevisions   ResultRevision[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, studentNo])
@@ -1091,11 +1117,14 @@ model Enrollment {
   createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  student      Student      @relation(fields: [tenantId, studentId], references: [tenantId, id], onDelete: Restrict)
-  academicYear AcademicYear @relation(fields: [tenantId, academicYearId], references: [tenantId, id], onDelete: Restrict)
-  class        SchoolClass  @relation(fields: [tenantId, classId], references: [tenantId, id], onDelete: Restrict)
-  section      Section      @relation(fields: [tenantId, classId, sectionId], references: [tenantId, classId, id], onDelete: Restrict)
+  tenant       Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  student      Student            @relation(fields: [tenantId, studentId], references: [tenantId, id], onDelete: Restrict)
+  academicYear AcademicYear       @relation(fields: [tenantId, academicYearId], references: [tenantId, id], onDelete: Restrict)
+  class        SchoolClass        @relation(fields: [tenantId, classId], references: [tenantId, id], onDelete: Restrict)
+  section      Section            @relation(fields: [tenantId, classId, sectionId], references: [tenantId, classId, id], onDelete: Restrict)
+  attendance   AttendanceRecord[]
+  marks        Mark[]
+  results      Result[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, studentId, academicYearId])
@@ -1126,4 +1155,280 @@ model ImportJob {
 
   @@unique([tenantId, id])
   @@map("import_jobs")
+}
+
+// ════════════════════════════════════════════════════════════════════════════════
+// Phase 4 — attendance, examinations, marks, results (SRS 5.8, 5.9, BR-005–007)
+// Integrity rules live in migration 0006 (triggers + constraints), not only in code.
+// ════════════════════════════════════════════════════════════════════════════════
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum AttendanceSessionStatus {
+  DRAFT
+  SUBMITTED
+}
+
+enum ResultStatus {
+  DRAFT
+  REVIEWED
+  APPROVED
+  PUBLISHED
+}
+
+/// FR-047. One per section + date (+ subject + period). campus_id is verified against the section by trigger.
+model AttendanceSession {
+  id             String                  @id @default(uuid(7)) @db.Uuid
+  tenantId       String                  @map("tenant_id") @db.Uuid
+  academicYearId String                  @map("academic_year_id") @db.Uuid
+  campusId       String                  @map("campus_id") @db.Uuid
+  classId        String                  @map("class_id") @db.Uuid
+  sectionId      String                  @map("section_id") @db.Uuid
+  subjectId      String?                 @map("subject_id") @db.Uuid
+  period         Int?
+  date           DateTime                @db.Date
+  status         AttendanceSessionStatus @default(DRAFT)
+  takenById      String                  @map("taken_by_id") @db.Uuid
+  submittedAt    DateTime?               @map("submitted_at") @db.Timestamptz(3)
+  createdAt      DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant       Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  academicYear AcademicYear       @relation(fields: [tenantId, academicYearId], references: [tenantId, id], onDelete: Restrict)
+  campus       Campus             @relation(fields: [tenantId, campusId], references: [tenantId, id], onDelete: Restrict)
+  section      Section            @relation(fields: [tenantId, classId, sectionId], references: [tenantId, classId, id], onDelete: Restrict)
+  subject      Subject?           @relation(fields: [tenantId, subjectId], references: [tenantId, id], onDelete: Restrict)
+  records      AttendanceRecord[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, sectionId, date])
+  @@map("attendance_sessions")
+}
+
+/// FR-049: UNIQUE (session, student). Submitted rows change only via attendance_corrections.
+model AttendanceRecord {
+  id           String           @id @default(uuid(7)) @db.Uuid
+  tenantId     String           @map("tenant_id") @db.Uuid
+  sessionId    String           @map("session_id") @db.Uuid
+  studentId    String           @map("student_id") @db.Uuid
+  enrollmentId String           @map("enrollment_id") @db.Uuid
+  status       AttendanceStatus
+  remark       String?          @db.VarChar(200)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant      Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  session     AttendanceSession      @relation(fields: [tenantId, sessionId], references: [tenantId, id], onDelete: Cascade)
+  student     Student                @relation(fields: [tenantId, studentId], references: [tenantId, id], onDelete: Restrict)
+  enrollment  Enrollment             @relation(fields: [tenantId, enrollmentId], references: [tenantId, id], onDelete: Restrict)
+  corrections AttendanceCorrection[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, sessionId, studentId])
+  @@index([tenantId, studentId])
+  @@map("attendance_records")
+}
+
+/// FR-050 / BR-007 — append-only; inserting a row is the ONLY way to change a submitted record.
+model AttendanceCorrection {
+  id            String           @id @default(uuid(7)) @db.Uuid
+  tenantId      String           @map("tenant_id") @db.Uuid
+  recordId      String           @map("record_id") @db.Uuid
+  fromStatus    AttendanceStatus @map("from_status")
+  toStatus      AttendanceStatus @map("to_status")
+  reason        String           @db.VarChar(500)
+  correctedById String           @map("corrected_by_id") @db.Uuid
+  correctedAt   DateTime         @default(now()) @map("corrected_at") @db.Timestamptz(3)
+
+  tenant Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  record AttendanceRecord @relation(fields: [tenantId, recordId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, recordId])
+  @@map("attendance_corrections")
+}
+
+/// FR-053. The grading version is pinned at creation (BR-005).
+model Exam {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  institutionId    String   @map("institution_id") @db.Uuid
+  academicYearId   String   @map("academic_year_id") @db.Uuid
+  termId           String?  @map("term_id") @db.Uuid
+  code             String   @db.VarChar(32)
+  name             String   @db.VarChar(120)
+  nameBn           String?  @map("name_bn") @db.VarChar(120)
+  startDate        DateTime @map("start_date") @db.Date
+  endDate          DateTime @map("end_date") @db.Date
+  gradingVersionId String   @map("grading_version_id") @db.Uuid
+  createdById      String   @map("created_by_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant         Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  institution    Institution         @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
+  academicYear   AcademicYear        @relation(fields: [tenantId, academicYearId], references: [tenantId, id], onDelete: Restrict)
+  term           Term?               @relation(fields: [tenantId, termId], references: [tenantId, id], onDelete: Restrict)
+  gradingVersion GradingScaleVersion @relation(fields: [tenantId, gradingVersionId], references: [tenantId, id], onDelete: Restrict)
+  classes        ExamClass[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, institutionId, code])
+  @@map("exams")
+}
+
+/// The unit of the result workflow (FR-058): one exam × one class.
+model ExamClass {
+  id                String       @id @default(uuid(7)) @db.Uuid
+  tenantId          String       @map("tenant_id") @db.Uuid
+  examId            String       @map("exam_id") @db.Uuid
+  classId           String       @map("class_id") @db.Uuid
+  resultStatus      ResultStatus @default(DRAFT) @map("result_status")
+  marksChangedAt    DateTime?    @map("marks_changed_at") @db.Timestamptz(3)
+  resultsComputedAt DateTime?    @map("results_computed_at") @db.Timestamptz(3)
+  reviewedById      String?      @map("reviewed_by_id") @db.Uuid
+  reviewedAt        DateTime?    @map("reviewed_at") @db.Timestamptz(3)
+  approvedById      String?      @map("approved_by_id") @db.Uuid
+  approvedAt        DateTime?    @map("approved_at") @db.Timestamptz(3)
+  publishedById     String?      @map("published_by_id") @db.Uuid
+  publishedAt       DateTime?    @map("published_at") @db.Timestamptz(3)
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  exam      Exam             @relation(fields: [tenantId, examId], references: [tenantId, id], onDelete: Cascade)
+  class     SchoolClass      @relation(fields: [tenantId, classId], references: [tenantId, id], onDelete: Restrict)
+  subjects  ExamSubject[]
+  results   Result[]
+  revisions ResultRevision[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, examId, classId])
+  @@map("exam_classes")
+}
+
+model ExamSubject {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  examClassId String    @map("exam_class_id") @db.Uuid
+  subjectId   String    @map("subject_id") @db.Uuid
+  isOptional  Boolean   @default(false) @map("is_optional")
+  examDate    DateTime? @map("exam_date") @db.Date
+  sortOrder   Int       @default(0) @map("sort_order")
+
+  tenant     Tenant                @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  examClass  ExamClass             @relation(fields: [tenantId, examClassId], references: [tenantId, id], onDelete: Cascade)
+  subject    Subject               @relation(fields: [tenantId, subjectId], references: [tenantId, id], onDelete: Restrict)
+  components AssessmentComponent[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, examClassId, subjectId])
+  @@map("exam_subjects")
+}
+
+/// FR-054: CQ / MCQ / Practical … with max marks, optional pass marks and weight (%).
+model AssessmentComponent {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  examSubjectId String   @map("exam_subject_id") @db.Uuid
+  code          String   @db.VarChar(32)
+  name          String   @db.VarChar(60)
+  maxMarks      Decimal  @map("max_marks") @db.Decimal(6, 2)
+  passMarks     Decimal? @map("pass_marks") @db.Decimal(6, 2)
+  weight        Decimal  @db.Decimal(5, 2)
+  sortOrder     Int      @default(0) @map("sort_order")
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  examSubject ExamSubject @relation(fields: [tenantId, examSubjectId], references: [tenantId, id], onDelete: Cascade)
+  marks       Mark[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, examSubjectId, code])
+  @@map("assessment_components")
+}
+
+/// FR-055/056: 0 ≤ value ≤ max (trigger), absent ⇔ no value; writable only while the class result is DRAFT.
+model Mark {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  componentId  String   @map("component_id") @db.Uuid
+  studentId    String   @map("student_id") @db.Uuid
+  enrollmentId String   @map("enrollment_id") @db.Uuid
+  value        Decimal? @db.Decimal(6, 2)
+  isAbsent     Boolean  @default(false) @map("is_absent")
+  enteredById  String   @map("entered_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant     Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  component  AssessmentComponent @relation(fields: [tenantId, componentId], references: [tenantId, id], onDelete: Restrict)
+  student    Student             @relation(fields: [tenantId, studentId], references: [tenantId, id], onDelete: Restrict)
+  enrollment Enrollment          @relation(fields: [tenantId, enrollmentId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, componentId, studentId])
+  @@index([tenantId, studentId])
+  @@map("marks")
+}
+
+/// FR-057: computed with the PINNED grading version; frozen once the class result leaves DRAFT.
+model Result {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  examClassId      String   @map("exam_class_id") @db.Uuid
+  studentId        String   @map("student_id") @db.Uuid
+  enrollmentId     String   @map("enrollment_id") @db.Uuid
+  gradingVersionId String   @map("grading_version_id") @db.Uuid
+  totalObtained    Decimal  @map("total_obtained") @db.Decimal(8, 2)
+  totalFull        Decimal  @map("total_full") @db.Decimal(8, 2)
+  percentage       Decimal  @db.Decimal(5, 2)
+  gpa              Decimal  @db.Decimal(4, 2)
+  letter           String   @db.VarChar(4)
+  isPass           Boolean  @map("is_pass")
+  rank             Int?
+  /// Per-subject breakdown (SubjectOutcome[] from @shikkhadesk/shared).
+  subjects         Json
+  computedAt       DateTime @default(now()) @map("computed_at") @db.Timestamptz(3)
+  revision         Int      @default(0)
+
+  tenant         Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  examClass      ExamClass           @relation(fields: [tenantId, examClassId], references: [tenantId, id], onDelete: Restrict)
+  student        Student             @relation(fields: [tenantId, studentId], references: [tenantId, id], onDelete: Restrict)
+  enrollment     Enrollment          @relation(fields: [tenantId, enrollmentId], references: [tenantId, id], onDelete: Restrict)
+  gradingVersion GradingScaleVersion @relation(fields: [tenantId, gradingVersionId], references: [tenantId, id], onDelete: Restrict)
+  revisions      ResultRevision[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, examClassId, studentId])
+  @@map("results")
+}
+
+/// FR-059 — append-only record of every post-publication change.
+model ResultRevision {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  examClassId String   @map("exam_class_id") @db.Uuid
+  resultId    String   @map("result_id") @db.Uuid
+  studentId   String   @map("student_id") @db.Uuid
+  revision    Int
+  reason      String   @db.VarChar(1000)
+  /// Snapshots: marks + computed outcome before and after.
+  before      Json
+  after       Json
+  revisedById String   @map("revised_by_id") @db.Uuid
+  revisedAt   DateTime @default(now()) @map("revised_at") @db.Timestamptz(3)
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  examClass ExamClass @relation(fields: [tenantId, examClassId], references: [tenantId, id], onDelete: Restrict)
+  result    Result    @relation(fields: [tenantId, resultId], references: [tenantId, id], onDelete: Restrict)
+  student   Student   @relation(fields: [tenantId, studentId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, resultId, revision])
+  @@map("result_revisions")
 }

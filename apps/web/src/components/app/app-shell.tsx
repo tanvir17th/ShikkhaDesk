@@ -41,14 +41,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-background">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar lg:flex" aria-label="Primary">
+    <div className="flex h-dvh overflow-hidden bg-background print:block print:h-auto print:overflow-visible">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar lg:flex print:hidden" aria-label="Primary">
         <Brand />
         {nav}
         <p className="border-t border-sidebar-border px-4 py-3 text-[11px] text-muted-foreground">Powered by ShikkhaDesk</p>
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-card px-3 lg:px-5">
+      <div className="flex min-w-0 flex-1 flex-col print:block">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-card px-3 lg:px-5 print:hidden">
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open navigation">
@@ -72,7 +72,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <UserMenu name={me?.user.fullName} />
           </div>
         </header>
-        <main className="min-h-0 flex-1 overflow-y-auto">
+        <main className="min-h-0 flex-1 overflow-y-auto print:overflow-visible">
           <Suspense fallback={<NavSkeleton />}>{children}</Suspense>
         </main>
       </div>
@@ -126,7 +126,10 @@ function SidebarNav({ groups, onNavigate, loading }: { groups: typeof APP_NAV; o
           <p className="px-2.5 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t(g.key)}</p>
           <ul className="space-y-0.5">
             {g.items.map((item) => {
-              const active = item.href === "/students" ? pathname === "/students" || (/^\/students\/(?!import)/.test(pathname)) : pathname.startsWith(item.href);
+              const active =
+                item.href === "/students" ? pathname === "/students" || /^\/students\/(?!import)/.test(pathname)
+                : item.href === "/attendance" ? pathname === "/attendance"
+                : pathname.startsWith(item.href);
               return (
                 <li key={item.href}>
                   <Link
