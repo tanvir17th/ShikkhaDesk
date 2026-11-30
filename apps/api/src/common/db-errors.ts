@@ -43,6 +43,18 @@ const CONSTRAINTS: Record<string, { code: ErrorCode; message: string }> = {
   payment_balance: { code: "CONFLICT", message: "The ledger did not balance; nothing was saved." },
   reversal_amount: { code: "VALIDATION_FAILED", message: "A reversal must cover the full payment amount." },
   financial_no_delete: { code: "CONFLICT", message: "Financial records can’t be deleted. Void or reverse instead." },
+  // Phase 6
+  timetable_entries_tenant_id_academic_year_id_section_id_day_of_week_period_key: { code: "CONFLICT", message: "This section already has a class in that period." },
+  timetable_teacher_slot: { code: "CONFLICT", message: "That teacher is already teaching another class in this period." },
+  timetable_room_slot: { code: "CONFLICT", message: "That room is already booked in this period." },
+  timetable_scope: { code: "VALIDATION_FAILED", message: "Room, section and year must belong to the same campus and institution." },
+  admission_transition: { code: "CONFLICT", message: "That admission status change isn’t allowed." },
+  admission_closed: { code: "CONFLICT", message: "This application is closed." },
+  admission_documents_incomplete: { code: "CONFLICT", message: "Verify every required document first." },
+  admission_scope: { code: "VALIDATION_FAILED", message: "Class, year and campus must belong to the institution." },
+  admission_guardian_phone: { code: "VALIDATION_FAILED", message: "Use an 11-digit Bangladeshi mobile number." },
+  students_user_unique: { code: "CONFLICT", message: "This login is already linked to another student." },
+  guardians_user_unique: { code: "CONFLICT", message: "This login is already linked to another guardian." },
   students_birth_reg_format: { code: "VALIDATION_FAILED", message: "Birth registration number must have 17 digits." },
 };
 
@@ -55,6 +67,23 @@ const GUARDS: [RegExp, { code: ErrorCode; message: string }][] = [
   [/marks are locked|results are frozen/, { code: "CONFLICT", message: "Marks and results are locked at this stage. Published results change only through a revision." }],
   [/correction is stale/, { code: "CONFLICT", message: "Someone changed this record a moment ago. Reload and try again." }],
   [/result status cannot go/, { code: "CONFLICT", message: "That result status change isn’t allowed." }],
+  // Trigger-raised errors: the pg adapter drops RAISE … CONSTRAINT, so match the message.
+  [/financial records cannot be deleted/, CONSTRAINTS.financial_no_delete!],
+  [/maintained by the ledger|invoice totals are derived|invoice items are immutable|invoice identity is immutable|items cannot be added/, CONSTRAINTS.invoice_immutable!],
+  [/an invoice with payments cannot be voided/, CONSTRAINTS.invoice_void_paid!],
+  [/void invoice is closed|invoice is void/, CONSTRAINTS.invoice_void_closed!],
+  [/decided by someone other than the requester/, CONSTRAINTS.concession_sod!],
+  [/concession has already been decided/, CONSTRAINTS.concession_decided!],
+  [/payment details are immutable|provider transaction id is immutable/, CONSTRAINTS.payment_immutable!],
+  [/payment cannot move from|only through a reversal record|only a confirmed payment can be reversed|gateway payments start pending/, CONSTRAINTS.payment_transition!],
+  [/allocations exceed|cannot reverse more than/, CONSTRAINTS.allocation_overflow!],
+  [/only confirmed payments can be|receipts are issued only/, CONSTRAINTS.allocation_payment_state!],
+  [/out of balance|must net to zero|cannot carry allocations/, CONSTRAINTS.payment_balance!],
+  [/admission cannot move from|admission status changes need a history/, CONSTRAINTS.admission_transition!],
+  [/enrolled application is closed|the application is closed/, CONSTRAINTS.admission_closed!],
+  [/required documents are not verified/, CONSTRAINTS.admission_documents_incomplete!],
+  [/room is on another campus|year and section belong to different/, CONSTRAINTS.timetable_scope!],
+  [/belong to the institution|belongs to another institution|belong to the invoice institution|belongs to another student|different students/, { code: "VALIDATION_FAILED", message: "The records you linked belong to different students or institutions." }],
   [/exam structure is locked|components with entered marks/, { code: "CONFLICT", message: "The exam structure is locked once marks exist or results leave draft." }],
 ];
 
@@ -77,6 +106,9 @@ export function mapDatabaseError(err: unknown): { code: ErrorCode; message: stri
       return { code: "VALIDATION_FAILED", message: "A referenced record doesn’t exist in this institution." };
     case "23514":
       return { code: "VALIDATION_FAILED", message: "Some values are not allowed." };
+    case "42501":
+      // Raised by integrity triggers (immutable / closed records). Never a 500.
+      return { code: "CONFLICT", message: "This change isn’t allowed for this record." };
     default:
       return null;
   }

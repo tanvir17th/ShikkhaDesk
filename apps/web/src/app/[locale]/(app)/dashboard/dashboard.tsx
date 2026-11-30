@@ -1,11 +1,13 @@
 "use client";
 
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { ErrorBlock, LoadingBlock, PageBody, PageHeader } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
-import { Link } from "@/i18n/navigation";
+import { homeFor } from "@/components/app/nav";
+import { Link, useRouter } from "@/i18n/navigation";
 import { api } from "@/lib/client/api";
 import { useMoney } from "@/lib/client/finance";
 import { useSession } from "@/lib/client/session";
@@ -36,8 +38,14 @@ export function Dashboard() {
   const tm = useTranslations("finance.methods");
   const lang = useLocale();
   const { me } = useSession();
+  const router = useRouter();
   const { money, fmt } = useMoney();
-  const q = useQuery({ queryKey: ["dashboard"], queryFn: () => api<DashboardData>("tenant/dashboard"), refetchInterval: 60_000 });
+  const allowed = !!me?.permissions.includes("dashboard.read");
+  // Students and guardians have no staff dashboard: send them to their portal home.
+  useEffect(() => {
+    if (me && !allowed) router.replace(homeFor(new Set(me.permissions)));
+  }, [me, allowed, router]);
+  const q = useQuery({ queryKey: ["dashboard"], enabled: allowed, queryFn: () => api<DashboardData>("tenant/dashboard"), refetchInterval: 60_000 });
   const d = q.data;
   const pct = (v: number | null) => (v == null ? "—" : fmt.percent(v / 100, "data", 1));
   const day = (iso: string) => fmt.date(new Date(`${iso}T00:00:00Z`), "text", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -46,7 +54,7 @@ export function Dashboard() {
     <>
       <PageHeader title={t("title")} description={me?.activeTenant ? t("greeting", { name: me.activeTenant.tenantName }) : undefined} />
       <PageBody>
-        {q.isLoading ? (
+        {!allowed || q.isLoading ? (
           <LoadingBlock rows={6} />
         ) : q.error || !d ? (
           <ErrorBlock error={q.error} onRetry={() => q.refetch()} />

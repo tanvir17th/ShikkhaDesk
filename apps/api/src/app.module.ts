@@ -19,6 +19,10 @@ import { AttendanceModule } from "./attendance/attendance.module.js";
 import { ExaminationModule } from "./exams/exams.module.js";
 import { FinanceModule } from "./finance/finance.module.js";
 import { ReportsModule } from "./reports/reports.module.js";
+import { AdmissionsModule } from "./admissions/admissions.module.js";
+import { TimetableModule } from "./timetable/timetable.module.js";
+import { CommunicationModule } from "./communication/communication.module.js";
+import { PortalModule } from "./portal/portal.controller.js";
 
 /**
  * Modular monolith (SRS 11.1). Future domain modules (Student, Attendance, Finance…)
@@ -45,6 +49,10 @@ import { ReportsModule } from "./reports/reports.module.js";
     ExaminationModule,
     FinanceModule,
     ReportsModule,
+    AdmissionsModule,
+    TimetableModule,
+    CommunicationModule,
+    PortalModule,
   ],
   controllers: [HealthController],
   providers: [

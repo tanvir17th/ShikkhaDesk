@@ -13,3 +13,4 @@ export * from "./schemas/attendance.ts";
 export * from "./schemas/exams.ts";
 export * from "./schemas/money.ts";
 export * from "./schemas/finance.ts";
+export * from "./schemas/phase6.ts";

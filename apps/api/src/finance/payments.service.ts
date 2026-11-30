@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import {
   allocateFifo,
+  minorToDecimalString,
   type initiateOnlinePaymentSchema,
   type RecordPaymentInput,
   type reversePaymentSchema,
@@ -19,6 +20,7 @@ import type { AppTx, ControlPrismaClient } from "../database/prisma.factory.js";
 import { TenantDb } from "../database/tenant-db.service.js";
 import { CONTROL_DB } from "../database/tokens.js";
 import type { PaymentMethod, PaymentStatus, Prisma } from "../generated/prisma/client.js";
+import { NotificationsService } from "../communication/notifications.service.js";
 import { assertStudentFinance, formatDocNo, paymentScopeWhere } from "./finance-access.js";
 import { PAYMENT_GATEWAYS, type PaymentGateway, type WebhookEvent } from "./gateway/payment-gateway.js";
 import { maskName, newVerificationCode, receiptSignatureValid, signReceipt } from "./receipt-signing.js";
@@ -52,6 +54,7 @@ export class PaymentsService {
     @Inject(ENV) private readonly env: Env,
     @Inject(CONTROL_DB) private readonly control: ControlPrismaClient,
     @Inject(PAYMENT_GATEWAYS) gateways: PaymentGateway[],
+    private readonly notifications: NotificationsService,
   ) {
     this.gateways = new Map(gateways.map((g) => [g.provider, g]));
   }
@@ -159,6 +162,10 @@ export class PaymentsService {
         await tx.paymentAllocation.create({ data: { tenantId, paymentId: payment.id, invoiceId: byId.get(a.itemId)!.invoiceId, invoiceItemId: a.itemId, amountMinor: a.amount } });
       }
       const receipt = await this.issueReceipt(tx, tenantId, payment, p.userId);
+      const portal = await this.notifications.portalUsersFor(tx, [st.id]);
+      await this.notifications.notify(tx, tenantId, [...portal.students, ...portal.guardians], {
+        kind: "payment", title: `Payment received: ৳${minorToDecimalString(input.amountMinor)}`, body: `Receipt ${receipt.number}`, link: `/portal/receipts/${payment.id}`,
+      });
       await this.audit.inTenant(tx, {
         tenantId, action: "payment.recorded", targetType: "payment", targetId: payment.id,
         metadata: { number: payment.number, receipt: receipt.number, method: input.method, amountMinor: input.amountMinor.toString(), allocations: allocations.length },
@@ -368,41 +375,51 @@ export class PaymentsService {
 
   async get(p: Principal, id: string) {
     return this.db.run(async (tx) => {
-      const pay = await tx.payment.findUnique({
-        where: { id },
-        include: {
-          student: {
-            select: {
-              id: true, studentNo: true, fullName: true, fullNameBn: true, institutionId: true,
-              enrollments: { where: { status: "ACTIVE" }, select: { rollNo: true, class: { select: { name: true, nameBn: true } }, section: { select: { name: true } } } },
-            },
+      const owner = await tx.payment.findUnique({ where: { id }, select: { student: { select: { id: true, institutionId: true } } } });
+      if (!owner) throw new AppException("NOT_FOUND", "Payment not found.");
+      await assertStudentFinance(tx, p, "finance.read", owner.student);
+      return this.detail(tx, id, (institutionId) => can(p, "payment.reverse", { institutionId }));
+    });
+  }
+
+  /**
+   * Receipt-shaped payment detail. NO authorisation here — callers check access first
+   * (staff scope in `get`, linked-student check in the portals).
+   */
+  async detail(tx: AppTx, id: string, canReverse: (institutionId: string) => boolean = () => false) {
+    const pay = await tx.payment.findUnique({
+      where: { id },
+      include: {
+        student: {
+          select: {
+            id: true, studentNo: true, fullName: true, fullNameBn: true, institutionId: true,
+            enrollments: { where: { status: "ACTIVE" }, select: { rollNo: true, class: { select: { name: true, nameBn: true } }, section: { select: { name: true } } } },
           },
-          institution: { select: { id: true, name: true, nameBn: true, addressLine: true, phone: true, email: true, eiin: true, logoFileId: true } },
-          allocations: {
-            orderBy: { createdAt: "asc" },
-            include: { invoice: { select: { id: true, number: true } }, invoiceItem: { select: { description: true, feeType: { select: { name: true, nameBn: true } } } } },
-          },
-          receipt: true,
-          reversals: true,
-          targetInvoice: { select: { id: true, number: true } },
         },
-      });
-      if (!pay) throw new AppException("NOT_FOUND", "Payment not found.");
-      await assertStudentFinance(tx, p, "finance.read", pay.student);
-      const userIds = [pay.recordedById, ...pay.reversals.map((r) => r.reversedById)].filter((x): x is string => !!x);
-      const users = await tx.user.findMany({ where: { id: { in: userIds } }, select: { id: true, fullName: true } });
-      const name = new Map(users.map((u) => [u.id, u.fullName]));
-      const allocated = pay.allocations.reduce((s, a) => s + a.amountMinor, 0n);
-      const { requestHash: _h, idempotencyKey: _k, ...safe } = pay;
-      return serialize({
-        ...safe,
-        student: { ...pay.student, enrollment: pay.student.enrollments[0] ?? null, enrollments: undefined },
-        recordedByName: pay.recordedById ? (name.get(pay.recordedById) ?? null) : null,
-        reversals: pay.reversals.map((r) => ({ ...r, reversedByName: name.get(r.reversedById) ?? null, idempotencyKey: undefined })),
-        receipt: pay.receipt ? { ...pay.receipt, signature: undefined, verifyUrl: `${this.env.PUBLIC_APP_URL}/verify/${pay.receipt.verificationCode}` } : null,
-        unallocatedMinor: pay.status === "CONFIRMED" ? pay.amountMinor - allocated : 0n,
-        can: { reverse: pay.status === "CONFIRMED" && can(p, "payment.reverse", { institutionId: pay.institutionId }) },
-      });
+        institution: { select: { id: true, name: true, nameBn: true, addressLine: true, phone: true, email: true, eiin: true, logoFileId: true } },
+        allocations: {
+          orderBy: { createdAt: "asc" },
+          include: { invoice: { select: { id: true, number: true } }, invoiceItem: { select: { description: true, feeType: { select: { name: true, nameBn: true } } } } },
+        },
+        receipt: true,
+        reversals: true,
+        targetInvoice: { select: { id: true, number: true } },
+      },
+    });
+    if (!pay) throw new AppException("NOT_FOUND", "Payment not found.");
+    const userIds = [pay.recordedById, ...pay.reversals.map((r) => r.reversedById)].filter((x): x is string => !!x);
+    const users = await tx.user.findMany({ where: { id: { in: userIds } }, select: { id: true, fullName: true } });
+    const name = new Map(users.map((u) => [u.id, u.fullName]));
+    const allocated = pay.allocations.reduce((s, a) => s + a.amountMinor, 0n);
+    const { requestHash: _h, idempotencyKey: _k, ...safe } = pay;
+    return serialize({
+      ...safe,
+      student: { ...pay.student, enrollment: pay.student.enrollments[0] ?? null, enrollments: undefined },
+      recordedByName: pay.recordedById ? (name.get(pay.recordedById) ?? null) : null,
+      reversals: pay.reversals.map((r) => ({ ...r, reversedByName: name.get(r.reversedById) ?? null, idempotencyKey: undefined })),
+      receipt: pay.receipt ? { ...pay.receipt, signature: undefined, verifyUrl: `${this.env.PUBLIC_APP_URL}/verify/${pay.receipt.verificationCode}` } : null,
+      unallocatedMinor: pay.status === "CONFIRMED" ? pay.amountMinor - allocated : 0n,
+      can: { reverse: pay.status === "CONFIRMED" && canReverse(pay.institutionId) },
     });
   }
 

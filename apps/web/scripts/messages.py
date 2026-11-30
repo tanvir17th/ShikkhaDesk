@@ -295,6 +295,94 @@ M["verify"] = {
   "privacy": ("Only minimal, partly hidden details are shown.", "শুধু ন্যূনতম, আংশিক লুকানো তথ্য দেখানো হয়।"),
 }
 
+M["group"]["portal"] = ("My school", "আমার প্রতিষ্ঠান")
+M["nav"].update({
+  "admissions": ("Admissions", "ভর্তি আবেদন"), "timetable": ("Class routine", "ক্লাস রুটিন"), "notices": ("Notices", "নোটিশ"),
+  "portalHome": ("Home", "হোম"), "portalTimetable": ("Routine", "রুটিন"), "portalAttendance": ("Attendance", "হাজিরা"),
+  "portalResults": ("Results", "ফলাফল"), "portalFees": ("Fees", "ফি"), "portalNotices": ("Notices", "নোটিশ"),
+})
+WEEKDAYS = {"0": ("Sunday", "রবিবার"), "1": ("Monday", "সোমবার"), "2": ("Tuesday", "মঙ্গলবার"), "3": ("Wednesday", "বুধবার"), "4": ("Thursday", "বৃহস্পতিবার"), "5": ("Friday", "শুক্রবার"), "6": ("Saturday", "শনিবার")}
+WEEKDAYS_SHORT = {"0": ("Sun", "রবি"), "1": ("Mon", "সোম"), "2": ("Tue", "মঙ্গল"), "3": ("Wed", "বুধ"), "4": ("Thu", "বৃহঃ"), "5": ("Fri", "শুক্র"), "6": ("Sat", "শনি")}
+M["admissions"] = {
+  "title": ("Admissions", "ভর্তি আবেদন"), "new": ("New application", "নতুন আবেদন"), "number": ("Application no.", "আবেদন নং"),
+  "applicant": ("Applicant", "আবেদনকারী"), "class": ("Class applied for", "আবেদিত শ্রেণি"), "year": ("Academic year", "শিক্ষাবর্ষ"), "campus": ("Campus", "ক্যাম্পাস"),
+  "dob": ("Date of birth", "জন্ম তারিখ"), "gender": ("Gender", "লিঙ্গ"), "birthReg": ("Birth registration no.", "জন্ম নিবন্ধন নং"),
+  "previousSchool": ("Previous school", "পূর্ববর্তী প্রতিষ্ঠান"), "previousResult": ("Previous result", "পূর্ববর্তী ফলাফল"), "address": ("Address", "ঠিকানা"),
+  "guardian": ("Guardian", "অভিভাবক"), "guardianName": ("Guardian’s name", "অভিভাবকের নাম"), "guardianPhone": ("Guardian’s mobile", "অভিভাবকের মোবাইল"),
+  "guardianEmail": ("Guardian’s email", "অভিভাবকের ইমেইল"), "relationship": ("Relationship", "সম্পর্ক"), "submitted": ("Submitted", "জমা"), "source": ("Source", "মাধ্যম"),
+  "sources": {"ONLINE": ("Online", "অনলাইন"), "STAFF": ("Office", "অফিস")},
+  "statuses": {"SUBMITTED": ("Submitted", "জমা হয়েছে"), "SHORTLISTED": ("Shortlisted", "সংক্ষিপ্ত তালিকায়"), "WAITLISTED": ("Waitlisted", "অপেক্ষমাণ"), "OFFERED": ("Offered", "আসন প্রস্তাবিত"),
+               "ACCEPTED": ("Accepted", "গৃহীত"), "REJECTED": ("Rejected", "বাতিল"), "ENROLLED": ("Enrolled", "ভর্তি সম্পন্ন"), "WITHDRAWN": ("Withdrawn", "প্রত্যাহৃত")},
+  "actions": {"SHORTLISTED": ("Shortlist", "সংক্ষিপ্ত তালিকায় নিন"), "WAITLISTED": ("Waitlist", "অপেক্ষমাণ রাখুন"), "OFFERED": ("Offer a seat", "আসন প্রস্তাব"),
+              "ACCEPTED": ("Mark offer accepted", "প্রস্তাব গৃহীত"), "REJECTED": ("Reject", "বাতিল"), "WITHDRAWN": ("Withdraw", "প্রত্যাহার")},
+  "checklist": ("Document checklist", "কাগজপত্রের তালিকা"), "required": ("Required", "আবশ্যক"), "verify": ("Verify", "যাচাই"), "rejectDoc": ("Reject", "বাতিল"), "reset": ("Undo", "ফিরিয়ে নিন"),
+  "upload": ("Attach file", "ফাইল যুক্ত"), "viewFile": ("View file", "ফাইল দেখুন"),
+  "docKinds": {"BIRTH_CERTIFICATE": ("Birth certificate", "জন্ম নিবন্ধন সনদ"), "PHOTO": ("Photograph", "ছবি"), "PREVIOUS_RESULT": ("Previous result / report card", "পূর্ববর্তী ফলাফল"),
+               "TRANSFER_CERTIFICATE": ("Transfer certificate", "ছাড়পত্র (টিসি)"), "GUARDIAN_NID": ("Guardian’s NID", "অভিভাবকের এনআইডি"), "OTHER": ("Other", "অন্যান্য")},
+  "docStatuses": {"PENDING": ("Pending", "অপেক্ষমাণ"), "VERIFIED": ("Verified", "যাচাইকৃত"), "REJECTED": ("Rejected", "বাতিল")},
+  "docsProgress": ("{verified}/{required} required verified", "{required}টির মধ্যে {verified}টি যাচাইকৃত"),
+  "history": ("History", "ইতিহাস"), "note": ("Note", "নোট"), "noteHint": ("Recorded in the application history.", "আবেদনের ইতিহাসে সংরক্ষিত হবে।"),
+  "convert": ("Enrol as student", "শিক্ষার্থী হিসেবে ভর্তি"), "convertTitle": ("Enrol {name}", "{name} কে ভর্তি করুন"),
+  "convertImpact1": ("Creates an active student record and a {klass} enrollment", "একটি সক্রিয় শিক্ষার্থী রেকর্ড ও {klass} এ ভর্তি তৈরি হবে"),
+  "convertImpact2": ("Links the guardian by mobile number (existing guardians are reused)", "মোবাইল নম্বর দিয়ে অভিভাবক যুক্ত হবে (আগের অভিভাবক থাকলে সেটিই)"),
+  "convertImpact3": ("Can only happen once — repeating it opens the same student", "একবারই হবে — আবার করলে একই শিক্ষার্থী খুলবে"),
+  "convertBlocked": ("Verify all required documents and mark the offer accepted to enrol.", "ভর্তির জন্য সব আবশ্যক কাগজ যাচাই করুন এবং প্রস্তাব গৃহীত চিহ্নিত করুন।"),
+  "section": ("Section", "শাখা"), "roll": ("Roll (optional)", "রোল (ঐচ্ছিক)"), "admissionDate": ("Admission date", "ভর্তির তারিখ"),
+  "enrolled": ("Enrolled as {studentNo}", "{studentNo} হিসেবে ভর্তি সম্পন্ন"), "openStudent": ("Open student record", "শিক্ষার্থীর রেকর্ড"),
+  "none": ("No applications match.", "কোনো আবেদন নেই।"), "onlineLink": ("Online application form", "অনলাইন আবেদন ফরম"),
+  "copyLink": ("Copy link", "লিংক কপি"), "copied": ("Link copied", "লিংক কপি হয়েছে"),
+}
+M["timetable"] = {
+  "title": ("Class routine", "ক্লাস রুটিন"), "section": ("Class & section", "শ্রেণি ও শাখা"), "mine": ("My routine", "আমার রুটিন"),
+  "period": ("Period", "পিরিয়ড"), "break": ("Break", "বিরতি"), "subject": ("Subject", "বিষয়"), "teacher": ("Teacher", "শিক্ষক"), "room": ("Room", "কক্ষ"),
+  "noTeacher": ("No teacher", "শিক্ষক নেই"), "noRoom": ("No room", "কক্ষ নেই"), "editCell": ("{day}, period {period}", "{day}, {period} নং পিরিয়ড"),
+  "clear": ("Clear slot", "স্লট খালি করুন"), "empty": ("Free", "ফাঁকা"), "conflicts": ("Conflicts", "দ্বন্দ্ব"),
+  "conflictKinds": {"SECTION_BUSY": ("Section already has a class: {what}", "শাখায় ইতিমধ্যে ক্লাস আছে: {what}"),
+                    "TEACHER_BUSY": ("Teacher is busy with {what}", "শিক্ষক এই সময় {what} এ ব্যস্ত"),
+                    "ROOM_BUSY": ("Room is booked by {what}", "কক্ষটি {what} এর জন্য বুকড")},
+  "noConflicts": ("No conflicts", "কোনো দ্বন্দ্ব নেই"), "checking": ("Checking…", "যাচাই হচ্ছে…"),
+  "pickSection": ("Choose a section to see its routine.", "রুটিন দেখতে একটি শাখা বেছে নিন।"), "noPeriods": ("Set up the bell schedule first.", "প্রথমে ঘণ্টার সময়সূচি ঠিক করুন।"),
+  "bells": ("Bell schedule", "ঘণ্টার সময়সূচি"), "start": ("Start", "শুরু"), "end": ("End", "শেষ"), "isBreak": ("Break", "বিরতি"), "addPeriod": ("Add period", "পিরিয়ড যোগ"),
+  "rooms": ("Rooms", "কক্ষ"), "addRoom": ("Add room", "কক্ষ যোগ"), "capacity": ("Capacity", "ধারণক্ষমতা"),
+  "noRoutine": ("No classes scheduled.", "কোনো ক্লাস নির্ধারিত নেই।"),
+  "days": WEEKDAYS, "daysShort": WEEKDAYS_SHORT,
+}
+M["notices"] = {
+  "title": ("Notices", "নোটিশ"), "new": ("New notice", "নতুন নোটিশ"), "titleField": ("Title", "শিরোনাম"), "body": ("Message", "বার্তা"),
+  "audience": ("Who should see it", "কারা দেখবে"), "audiences": {"EVERYONE": ("Everyone", "সবাই"), "STAFF": ("Staff only", "শুধু কর্মী"), "STUDENTS": ("Students", "শিক্ষার্থী"), "GUARDIANS": ("Guardians", "অভিভাবক")},
+  "class": ("Class (optional)", "শ্রেণি (ঐচ্ছিক)"), "section": ("Section (optional)", "শাখা (ঐচ্ছিক)"), "allClasses": ("All classes", "সব শ্রেণি"), "allSections": ("All sections", "সব শাখা"),
+  "pinned": ("Pin to top", "উপরে পিন"), "expires": ("Show until (optional)", "যে তারিখ পর্যন্ত দেখাবে (ঐচ্ছিক)"), "publish": ("Publish & notify", "প্রকাশ ও জানান"),
+  "published": ("Published to {count} people", "{count} জনকে জানানো হয়েছে"), "recipients": ("{count} notified", "{count} জনকে জানানো হয়েছে"),
+  "none": ("No notices right now.", "এখন কোনো নোটিশ নেই।"), "by": ("By {name}", "{name}"), "pinnedBadge": ("Pinned", "পিন করা"),
+}
+M["notifications"] = {
+  "title": ("Notifications", "বিজ্ঞপ্তি"), "markAll": ("Mark all read", "সব পড়া হয়েছে"), "empty": ("You’re all caught up.", "নতুন কোনো বিজ্ঞপ্তি নেই।"),
+  "unread": ("unread", "অপঠিত"), "unreadLabel": ("Notifications, {count} unread", "বিজ্ঞপ্তি, {count}টি অপঠিত"),
+}
+M["portal"] = {
+  "hello": ("Hello, {name}", "শুভেচ্ছা, {name}"), "child": ("Student", "শিক্ষার্থী"), "switchChild": ("Switch child", "সন্তান পরিবর্তন"),
+  "noChildren": ("No student is linked to your login yet. Please contact the school office.", "আপনার লগইনের সাথে এখনো কোনো শিক্ষার্থী যুক্ত নয়। প্রতিষ্ঠানের অফিসে যোগাযোগ করুন।"),
+  "today": ("Today", "আজ"), "todayClasses": ("Today’s classes", "আজকের ক্লাস"), "noClassesToday": ("No classes today.", "আজ কোনো ক্লাস নেই।"),
+  "attendanceMonth": ("Attendance this month", "এই মাসের হাজিরা"), "todayStatus": ("Today: {status}", "আজ: {status}"), "notMarked": ("not marked yet", "এখনো নেওয়া হয়নি"),
+  "dues": ("Fees due", "বকেয়া ফি"), "nextDue": ("Next due {date}", "পরবর্তী শেষ তারিখ {date}"), "noDues": ("Nothing due", "কোনো বকেয়া নেই"),
+  "latestResult": ("Latest result", "সর্বশেষ ফলাফল"), "noResults": ("No published results yet.", "এখনো কোনো প্রকাশিত ফলাফল নেই।"),
+  "viewAll": ("View all", "সব দেখুন"), "recentNotices": ("Latest notices", "সাম্প্রতিক নোটিশ"),
+  "present": ("Present", "উপস্থিত"), "absent": ("Absent", "অনুপস্থিত"), "late": ("Late", "দেরি"), "excused": ("Excused", "ছুটি"), "rate": ("Attendance", "হাজিরা"),
+  "letters": {"PRESENT": ("P", "উ"), "LATE": ("L", "দে"), "ABSENT": ("A", "অ"), "EXCUSED": ("E", "ছু")},
+  "prevMonth": ("Previous month", "আগের মাস"), "nextMonth": ("Next month", "পরের মাস"), "legend": ("Legend", "চিহ্ন"),
+  "invoices": ("Invoices", "ইনভয়েস"), "payments": ("Payments & receipts", "পেমেন্ট ও রসিদ"), "receipt": ("Receipt", "রসিদ"), "viewReceipt": ("View receipt", "রসিদ দেখুন"),
+  "position": ("Position {rank}", "মেধাক্রম {rank}"), "gpa": ("GPA {gpa}", "জিপিএ {gpa}"), "subjects": ("Subjects", "বিষয়"), "marks": ("Marks", "নম্বর"), "grade": ("Grade", "গ্রেড"),
+  "revised": ("Revised", "সংশোধিত"), "publishedOn": ("Published {date}", "প্রকাশ {date}"), "transcript": ("Mark sheet", "নম্বরপত্র"),
+}
+M["apply"] = {
+  "title": ("Apply for admission", "ভর্তির আবেদন"), "intro": ("Fill in the form. You’ll get an application number to track progress.", "ফরমটি পূরণ করুন। অগ্রগতি জানতে একটি আবেদন নম্বর পাবেন।"),
+  "institution": ("Institution", "প্রতিষ্ঠান"), "submit": ("Submit application", "আবেদন জমা দিন"), "submitting": ("Submitting…", "জমা হচ্ছে…"),
+  "done": ("Application received", "আবেদন গৃহীত হয়েছে"), "doneHint": ("Keep this number. Use it with the guardian’s mobile to check status.", "নম্বরটি সংরক্ষণ করুন। অভিভাবকের মোবাইলসহ অবস্থা যাচাই করতে লাগবে।"),
+  "checkTitle": ("Check application status", "আবেদনের অবস্থা দেখুন"), "check": ("Check", "দেখুন"), "notFound": ("No application matches that number and mobile.", "এই নম্বর ও মোবাইলে কোনো আবেদন পাওয়া যায়নি।"),
+  "status": ("{name}’s application for {klass}: {status}", "{klass} এর জন্য {name} এর আবেদন: {status}"), "closed": ("Admissions aren’t open here.", "এখানে ভর্তি চলছে না।"),
+  "privacy": ("Your information is used only for this admission.", "আপনার তথ্য শুধু এই ভর্তির জন্য ব্যবহৃত হবে।"),
+}
+
 def split(node, idx):
     return {k: (split(v, idx) if isinstance(v, dict) else v[idx]) for k, v in node.items()}
 

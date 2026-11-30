@@ -14,12 +14,14 @@ const WRITE: Record<FilePurpose, Permission> = {
   STUDENT_PHOTO: "student.manage",
   STUDENT_DOCUMENT: "student.manage",
   STAFF_DOCUMENT: "staff.manage",
+  ADMISSION_DOCUMENT: "admission.manage",
 };
 const READ: Record<FilePurpose, Permission | "any-member"> = {
   INSTITUTION_LOGO: "any-member",
   STUDENT_PHOTO: "student.read",
   STUDENT_DOCUMENT: "student.manage",
   STAFF_DOCUMENT: "staff.manage",
+  ADMISSION_DOCUMENT: "admission.read",
 };
 
 /** Magic numbers — the declared content type must match the actual bytes. */
@@ -109,7 +111,7 @@ export class FilesService {
     const rule = READ[file.purpose];
     if (rule !== "any-member" && !can(p, rule)) throw new AppException("NOT_FOUND", "File not found.");
     return {
-      url: await this.storage.presignGet(file.storageKey, file.fileName, file.contentType, file.purpose !== "STUDENT_DOCUMENT"),
+      url: await this.storage.presignGet(file.storageKey, file.fileName, file.contentType, file.purpose !== "STUDENT_DOCUMENT" && file.purpose !== "ADMISSION_DOCUMENT"),
       expiresInSeconds: ObjectStorage.urlTtl.download,
     };
   }

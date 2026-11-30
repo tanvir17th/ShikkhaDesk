@@ -14,3 +14,7 @@ coverage
 apps/api/src/generated
 # Local-only test credentials for the docker-compose database (no real secrets)
 !apps/api/.env.test
+
+# Playwright
+apps/e2e/playwright-report/
+apps/e2e/test-results/

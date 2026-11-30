@@ -1,0 +1,16 @@
+{
+  "name": "@shikkhadesk/e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:e2e": "THROTTLE_DISABLED=true playwright test",
+    "lint": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "^24",
+    "@types/pg": "^8",
+    "pg": "^8",
+    "typescript": "^5"
+  }
+}

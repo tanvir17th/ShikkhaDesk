@@ -13,6 +13,7 @@ import {
 } from "@shikkhadesk/shared";
 import type { z } from "zod";
 import type { markEntrySchema, resultRevisionSchema, resultTransitionSchema } from "@shikkhadesk/shared";
+import { NotificationsService } from "../communication/notifications.service.js";
 import { AuditService } from "../audit/audit.service.js";
 import { hasTeachingAssignment } from "../academic/teaching-scope.js";
 import { can } from "../authz/access-policy.js";
@@ -34,6 +35,7 @@ export class ExamsService {
   constructor(
     private readonly db: TenantDb,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // ── Setup (FR-053/054) ──────────────────────────────────────────────────────
@@ -342,6 +344,13 @@ export class ExamsService {
           ...(input.to === "DRAFT" ? { reviewedById: null, reviewedAt: null, approvedById: null, approvedAt: null } : {}),
         },
       });
+      if (input.to === "PUBLISHED") {
+        const students = (await tx.result.findMany({ where: { examClassId }, select: { studentId: true } })).map((r) => r.studentId);
+        const portal = await this.notifications.portalUsersFor(tx, students);
+        await this.notifications.notify(tx, ec.tenantId, [...portal.students, ...portal.guardians], {
+          kind: "result", title: `Results published: ${ec.exam.name}`, link: "/portal/results",
+        });
+      }
       await this.audit.inTenant(tx, { tenantId: ec.tenantId, action: `results.${input.to.toLowerCase()}`, targetType: "exam_class", targetId: examClassId, metadata: { from, to: input.to, reason: input.reason ?? null } });
       return { id: examClassId, resultStatus: input.to };
     });

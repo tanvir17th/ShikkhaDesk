@@ -15,7 +15,8 @@
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @shikkhadesk/api db:deploy",
-    "db:seed": "pnpm --filter @shikkhadesk/api db:seed"
+    "db:seed": "pnpm --filter @shikkhadesk/api db:seed",
+    "e2e": "pnpm --filter @shikkhadesk/e2e test:e2e"
   },
   "devDependencies": {
     "turbo": "^2.11.13",

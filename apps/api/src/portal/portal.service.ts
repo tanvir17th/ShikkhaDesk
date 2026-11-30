@@ -1,0 +1,204 @@
+import { Injectable } from "@nestjs/common";
+import { attendancePercent, type SubjectOutcome } from "@shikkhadesk/shared";
+import { can } from "../authz/access-policy.js";
+import type { Principal } from "../authz/principal.js";
+import { AppException } from "../common/app-exception.js";
+import { fromDate, toDate, todayIso } from "../common/dates.js";
+import { serialize } from "../common/serialize.js";
+import type { AppTx } from "../database/prisma.factory.js";
+import { TenantDb } from "../database/tenant-db.service.js";
+import { PaymentsService } from "../finance/payments.service.js";
+
+/**
+ * FR-075 – FR-078. Every read is pinned to the students LINKED to the caller:
+ *   STUDENT  → the student record whose user_id is the caller,
+ *   GUARDIAN → students linked through student_guardians to the caller's guardian record.
+ * Anything else is "not found" — guardians can never reach someone else's child (SRS 14.2).
+ */
+@Injectable()
+export class PortalService {
+  constructor(
+    private readonly db: TenantDb,
+    private readonly payments: PaymentsService,
+  ) {}
+
+  private async linkedIds(tx: AppTx, p: Principal) {
+    const ids = new Set<string>();
+    if (can(p, "portal.self")) for (const s of await tx.student.findMany({ where: { userId: p.userId }, select: { id: true } })) ids.add(s.id);
+    if (can(p, "portal.guardian")) {
+      for (const s of await tx.student.findMany({ where: { guardians: { some: { guardian: { userId: p.userId } } } }, select: { id: true } })) ids.add(s.id);
+    }
+    return ids;
+  }
+
+  private async assertLinked(tx: AppTx, p: Principal, studentId: string) {
+    if (!(await this.linkedIds(tx, p)).has(studentId)) throw new AppException("NOT_FOUND", "Student not found.");
+  }
+
+  private assertPortal(p: Principal) {
+    if (!can(p, "portal.self") && !can(p, "portal.guardian")) throw new AppException("FORBIDDEN", "The portal is for students and guardians.");
+  }
+
+  private enrollment(tx: AppTx, studentId: string) {
+    return tx.enrollment.findFirst({
+      where: { studentId, status: "ACTIVE" },
+      select: {
+        id: true, rollNo: true, sectionId: true, academicYearId: true,
+        academicYear: { select: { name: true, institutionId: true } },
+        class: { select: { id: true, name: true, nameBn: true } },
+        section: { select: { id: true, name: true, campus: { select: { name: true } } } },
+      },
+    });
+  }
+
+  async me(p: Principal) {
+    this.assertPortal(p);
+    return this.db.run(async (tx) => {
+      const ids = [...(await this.linkedIds(tx, p))];
+      const students = await tx.student.findMany({
+        where: { id: { in: ids } },
+        orderBy: { fullName: "asc" },
+        select: {
+          id: true, studentNo: true, fullName: true, fullNameBn: true, photoFileId: true, status: true, userId: true,
+          institution: { select: { name: true, nameBn: true } },
+          enrollments: { where: { status: "ACTIVE" }, select: { rollNo: true, class: { select: { name: true, nameBn: true } }, section: { select: { name: true } } } },
+        },
+      });
+      return serialize({
+        role: can(p, "portal.guardian") ? "guardian" : "student",
+        children: students.map(({ enrollments, userId, ...s }) => ({ ...s, self: userId === p.userId, enrollment: enrollments[0] ?? null })),
+      });
+    });
+  }
+
+  async overview(p: Principal, studentId: string) {
+    this.assertPortal(p);
+    return this.db.run(async (tx) => {
+      await this.assertLinked(tx, p, studentId);
+      const today = todayIso();
+      const monthStart = `${today.slice(0, 8)}01`;
+      const e = await this.enrollment(tx, studentId);
+      const records = await tx.attendanceRecord.findMany({
+        where: { studentId, session: { subjectId: null, status: "SUBMITTED", date: { gte: toDate(monthStart), lte: toDate(today) } } },
+        select: { status: true, session: { select: { date: true } } },
+      });
+      const c = { present: 0, late: 0, absent: 0, excused: 0 };
+      for (const r of records) c[r.status.toLowerCase() as keyof typeof c]++;
+      const todayStatus = records.find((r) => fromDate(r.session.date) === today)?.status ?? null;
+      const due = await tx.invoice.aggregate({ where: { studentId, status: { in: ["ISSUED", "PARTIALLY_PAID"] } }, _sum: { subtotalMinor: true, discountMinor: true, paidMinor: true }, _min: { dueDate: true } });
+      const latest = await tx.result.findFirst({
+        where: { studentId, examClass: { resultStatus: "PUBLISHED" } },
+        orderBy: { examClass: { publishedAt: "desc" } },
+        select: { gpa: true, letter: true, isPass: true, rank: true, examClass: { select: { exam: { select: { name: true, nameBn: true } } } } },
+      });
+      // What's on today (Sun=0 … Sat=6 in the institution's week).
+      const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
+      const classesToday = e
+        ? await tx.timetableEntry.findMany({
+            where: { sectionId: e.sectionId, academicYearId: e.academicYearId, dayOfWeek: dow },
+            orderBy: { period: "asc" },
+            select: { period: true, subject: { select: { name: true, nameBn: true } }, room: { select: { code: true } }, teacher: { select: { employee: { select: { fullName: true } } } } },
+          })
+        : [];
+      const periods = e ? await tx.period.findMany({ where: { institutionId: e.academicYear.institutionId }, select: { number: true, startTime: true, endTime: true } }) : [];
+      const time = new Map(periods.map((x) => [x.number, x]));
+      return serialize({
+        enrollment: e,
+        attendance: { month: monthStart.slice(0, 7), ...c, rate: attendancePercent(c), today: todayStatus },
+        dues: { dueMinor: (due._sum.subtotalMinor ?? 0n) - (due._sum.discountMinor ?? 0n) - (due._sum.paidMinor ?? 0n), nextDueDate: due._min.dueDate },
+        latestResult: latest ? { exam: latest.examClass.exam, gpa: latest.gpa, letter: latest.letter, isPass: latest.isPass, rank: latest.rank } : null,
+        today: classesToday.map((x) => ({ ...x, startTime: time.get(x.period)?.startTime ?? null, endTime: time.get(x.period)?.endTime ?? null })),
+      });
+    });
+  }
+
+  async timetable(p: Principal, studentId: string) {
+    this.assertPortal(p);
+    return this.db.run(async (tx) => {
+      await this.assertLinked(tx, p, studentId);
+      const e = await this.enrollment(tx, studentId);
+      if (!e) return serialize({ enrollment: null, periods: [], entries: [] });
+      const [periods, entries] = [
+        await tx.period.findMany({ where: { institutionId: e.academicYear.institutionId }, orderBy: { number: "asc" } }),
+        await tx.timetableEntry.findMany({
+          where: { sectionId: e.sectionId, academicYearId: e.academicYearId },
+          select: { id: true, dayOfWeek: true, period: true, subject: { select: { code: true, name: true, nameBn: true } }, room: { select: { code: true } }, teacher: { select: { employee: { select: { fullName: true, fullNameBn: true } } } } },
+        }),
+      ];
+      return serialize({ enrollment: e, periods, entries });
+    });
+  }
+
+  async attendance(p: Principal, studentId: string, month?: string) {
+    this.assertPortal(p);
+    return this.db.run(async (tx) => {
+      await this.assertLinked(tx, p, studentId);
+      const m = month ?? todayIso().slice(0, 7);
+      const start = toDate(`${m}-01`);
+      const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0));
+      const records = await tx.attendanceRecord.findMany({
+        where: { studentId, session: { subjectId: null, status: "SUBMITTED", date: { gte: start, lte: end } } },
+        select: { status: true, remark: true, session: { select: { date: true } } },
+        orderBy: { session: { date: "asc" } },
+      });
+      const c = { present: 0, late: 0, absent: 0, excused: 0 };
+      for (const r of records) c[r.status.toLowerCase() as keyof typeof c]++;
+      return serialize({ month: m, days: records.map((r) => ({ date: fromDate(r.session.date), status: r.status, remark: r.remark })), summary: { ...c, rate: attendancePercent(c) } });
+    });
+  }
+
+  /** Published results only (BR-006); drafts and approvals in progress are invisible here. */
+  async results(p: Principal, studentId: string) {
+    this.assertPortal(p);
+    return this.db.run(async (tx) => {
+      await this.assertLinked(tx, p, studentId);
+      const rows = await tx.result.findMany({
+        where: { studentId, examClass: { resultStatus: "PUBLISHED" } },
+        orderBy: { examClass: { publishedAt: "desc" } },
+        select: {
+          id: true, gpa: true, letter: true, isPass: true, rank: true, totalObtained: true, totalFull: true, percentage: true, subjects: true, revision: true,
+          examClass: { select: { publishedAt: true, class: { select: { name: true, nameBn: true } }, exam: { select: { id: true, name: true, nameBn: true, startDate: true } } } },
+        },
+      });
+      const subjectIds = [...new Set(rows.flatMap((r) => (r.subjects as unknown as SubjectOutcome[]).map((s) => s.subjectId)))];
+      const names = await tx.subject.findMany({ where: { id: { in: subjectIds } }, select: { id: true, name: true, nameBn: true } });
+      return serialize({ results: rows, subjectNames: Object.fromEntries(names.map((n) => [n.id, { name: n.name, nameBn: n.nameBn }])) });
+    });
+  }
+
+  async fees(p: Principal, studentId: string) {
+    this.assertPortal(p);
+    return this.db.run(async (tx) => {
+      await this.assertLinked(tx, p, studentId);
+      const invoices = await tx.invoice.findMany({
+        where: { studentId, status: { not: "VOID" } },
+        orderBy: [{ dueDate: "desc" }],
+        select: {
+          id: true, number: true, status: true, issueDate: true, dueDate: true, subtotalMinor: true, discountMinor: true, paidMinor: true, note: true,
+          items: { orderBy: { sortOrder: "asc" }, select: { description: true, amountMinor: true, discountMinor: true, paidMinor: true } },
+        },
+      });
+      const payments = await tx.payment.findMany({
+        where: { studentId, status: { in: ["CONFIRMED", "REVERSED"] } },
+        orderBy: { receivedOn: "desc" },
+        select: { id: true, number: true, method: true, status: true, amountMinor: true, receivedOn: true, receipt: { select: { number: true } } },
+      });
+      const open = invoices.filter((i) => i.status === "ISSUED" || i.status === "PARTIALLY_PAID");
+      return serialize({
+        dueMinor: open.reduce((s, i) => s + i.subtotalMinor - i.discountMinor - i.paidMinor, 0n),
+        invoices: invoices.map((i) => ({ ...i, dueMinor: i.subtotalMinor - i.discountMinor - i.paidMinor })),
+        payments,
+      });
+    });
+  }
+
+  async receipt(p: Principal, paymentId: string) {
+    this.assertPortal(p);
+    return this.db.run(async (tx) => {
+      const pay = await tx.payment.findUnique({ where: { id: paymentId }, select: { studentId: true, status: true } });
+      if (!pay || !["CONFIRMED", "REVERSED"].includes(pay.status)) throw new AppException("NOT_FOUND", "Receipt not found.");
+      await this.assertLinked(tx, p, pay.studentId);
+      return this.payments.detail(tx, paymentId);
+    });
+  }
+}

@@ -13,6 +13,7 @@ import { provisionTenant, syncPermissionCatalog } from "../src/platform/provisio
 import { seedAcademics } from "./seed-academics.js";
 import { seedAssessments } from "./seed-assessments.js";
 import { seedFinance } from "./seed-finance.js";
+import { seedPhase6 } from "./seed-phase6.js";
 
 export const SEED_PASSWORD = "ShikkhaDesk@2026!";
 
@@ -30,6 +31,7 @@ async function main() {
   await seedAcademics(db);
   await seedAssessments(db);
   await seedFinance(db);
+  await seedPhase6(db, () => passwords.hash(SEED_PASSWORD));
 }
 
 async function seedIdentity() {

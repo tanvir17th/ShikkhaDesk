@@ -23,13 +23,18 @@ import { fileUrl } from "@/lib/client/upload";
 import { api } from "@/lib/client/api";
 import { useInstitutionId, useSession } from "@/lib/client/session";
 import { cn } from "@/lib/utils";
-import { APP_NAV, homeFor } from "./nav";
+import { APP_NAV, allowed, homeFor } from "./nav";
+import { NotificationBell } from "./notification-bell";
+import { PortalTabs } from "./portal-tabs";
 
 /** Production shell: same visual language as the Phase 1 preview, wired to the real session. */
 export function AppShell({ children }: { children: ReactNode }) {
   const { me, isLoading } = useSession();
   const perms = new Set(me?.permissions ?? []);
-  const groups = APP_NAV.map((g) => ({ ...g, items: g.items.filter((i) => perms.has(i.permission)) })).filter((g) => g.items.length);
+  // Each href once (portal users and staff both get "Notices").
+  const seen = new Set<string>();
+  const groups = APP_NAV.map((g) => ({ ...g, items: g.items.filter((i) => allowed(perms, i.permission) && !seen.has(i.href) && seen.add(i.href)) })).filter((g) => g.items.length);
+  const portalUser = perms.has("portal.self") || perms.has("portal.guardian");
   const [open, setOpen] = useState(false);
 
   // usePathname() is request-time data on dynamic routes → keep it inside Suspense so the
@@ -69,12 +74,18 @@ export function AppShell({ children }: { children: ReactNode }) {
               <LangToggle />
             </Suspense>
             <ThemeSwitcher />
+            {me?.activeTenantId && <NotificationBell />}
             <UserMenu name={me?.user.fullName} />
           </div>
         </header>
-        <main className="min-h-0 flex-1 overflow-y-auto print:overflow-visible">
+        <main className={cn("min-h-0 flex-1 overflow-y-auto print:overflow-visible", portalUser && "pb-16 lg:pb-0 print:pb-0")}>
           <Suspense fallback={<NavSkeleton />}>{children}</Suspense>
         </main>
+        {portalUser && (
+          <Suspense>
+            <PortalTabs />
+          </Suspense>
+        )}
       </div>
     </div>
   );
@@ -126,10 +137,10 @@ function SidebarNav({ groups, onNavigate, loading }: { groups: typeof APP_NAV; o
           <p className="px-2.5 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t(g.key)}</p>
           <ul className="space-y-0.5">
             {g.items.map((item) => {
-              const active =
-                item.href === "/students" ? pathname === "/students" || /^\/students\/(?!import)/.test(pathname)
-                : item.href === "/attendance" ? pathname === "/attendance"
-                : pathname.startsWith(item.href);
+              // Longest matching href wins, so /portal isn't active on /portal/fees.
+              const hrefs = groups.flatMap((x) => x.items.map((i) => i.href));
+              const matches = (h: string) => pathname === h || pathname.startsWith(`${h}/`);
+              const active = matches(item.href) && !hrefs.some((h) => h !== item.href && h.startsWith(item.href) && matches(h)) && !(item.href === "/students" && pathname.startsWith("/students/import"));
               return (
                 <li key={item.href}>
                   <Link

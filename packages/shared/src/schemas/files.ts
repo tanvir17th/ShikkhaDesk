@@ -6,6 +6,7 @@ export const FILE_PURPOSES = {
   STUDENT_PHOTO: { maxBytes: 2_097_152, types: ["image/png", "image/jpeg", "image/webp"] },
   STUDENT_DOCUMENT: { maxBytes: 10_485_760, types: ["application/pdf", "image/png", "image/jpeg"] },
   STAFF_DOCUMENT: { maxBytes: 10_485_760, types: ["application/pdf", "image/png", "image/jpeg"] },
+  ADMISSION_DOCUMENT: { maxBytes: 10_485_760, types: ["application/pdf", "image/png", "image/jpeg"] },
 } as const;
 export type FilePurpose = keyof typeof FILE_PURPOSES;
 

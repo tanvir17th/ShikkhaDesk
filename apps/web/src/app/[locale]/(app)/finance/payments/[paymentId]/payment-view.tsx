@@ -19,15 +19,16 @@ import { fileUrl } from "@/lib/client/upload";
 import { cn } from "@/lib/utils";
 
 /** FR-066 printable money receipt (always light on paper) + FR-067 reversal. */
-export function PaymentView({ paymentId }: { paymentId: string }) {
+export function PaymentView({ paymentId, portal }: { paymentId: string; portal?: boolean }) {
   const t = useTranslations("finance");
   const tc = useTranslations("common");
   const lang = useLocale();
   const params = useSearchParams();
   const fromGateway = params.get("gateway") === "return";
   const q = useQuery({
-    queryKey: ["payment", paymentId],
-    queryFn: () => api<PaymentDetail>(`tenant/finance/payments/${paymentId}`),
+    queryKey: ["payment", paymentId, portal],
+    // Portal users read through the linked-student endpoint; staff through finance.
+    queryFn: () => api<PaymentDetail>(portal ? `tenant/portal/receipts/${paymentId}` : `tenant/finance/payments/${paymentId}`),
     // After a gateway redirect the webhook may land a moment later — poll while pending.
     refetchInterval: (query) => (query.state.data?.status === "PENDING" ? 2_000 : false),
   });
@@ -48,10 +49,10 @@ export function PaymentView({ paymentId }: { paymentId: string }) {
   return (
     <div className="px-4 py-6 lg:px-8 print:p-0">
       <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
-        <Button variant="ghost" size="sm" asChild><Link href="/finance/payments"><ArrowLeft /> {tc("back")}</Link></Button>
+        <Button variant="ghost" size="sm" asChild><Link href={portal ? "/portal/fees" : "/finance/payments"}><ArrowLeft /> {tc("back")}</Link></Button>
         <FinanceStatusBadge status={d.status} />
         <span className="ml-auto flex gap-2">
-          {d.can.reverse && <ReverseDialog payment={d} />}
+          {!portal && d.can.reverse && <ReverseDialog payment={d} />}
           {d.receipt && <Button size="sm" onClick={() => window.print()}><Printer /> {t("printReceipt")}</Button>}
         </span>
       </div>

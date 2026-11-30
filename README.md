@@ -51,6 +51,39 @@ Seeded logins all use `ShikkhaDesk@2026!` (dev only):
 | headmaster@ctg-model.test | Chattogram Model School | TENANT_OWNER |
 | 01911000301 (mobile) | Chattogram Model School | GUARDIAN |
 
+## Phase 6 — admissions, timetable, notices, portals, acceptance suite
+
+| Area | What enforces it |
+| --- | --- |
+| Admissions (FR-034–037) | Staff intake plus a public form at `/<locale>/apply/<tenant-slug>`: rate-limited, honeypot, idempotency key, tenant resolved from the slug. Applicants check status with the application number and the guardian's mobile. Workflow `SUBMITTED → SHORTLISTED / WAITLISTED → OFFERED → ACCEPTED → ENROLLED` (or `REJECTED` / `WITHDRAWN`) is checked in the API **and** by a trigger. A status change needs an append-only history row written in the same transaction. Required documents (birth certificate, photo, previous result) must be `VERIFIED`. Conversion creates Student + Enrollment + guardian link (existing guardian reused by phone) under a row lock, so repeated or concurrent clicks return the same student. |
+| Timetable (FR-044–046) | Bell schedule per institution, rooms per campus, one entry per section/day/period. Double-booking a **section, teacher or room** is rejected by the API with details, by a live check in the builder, and by unique indexes in the database. Teachers get a "My routine" view. |
+| Notices & notifications (FR-070–074) | Notices target Everyone / Staff / Students / Guardians, optionally one class or section. Publishing fans out in-app notifications in the same transaction. Payments and result publication also notify the student's and guardians' portal logins. RLS lets only the recipient read or update a notification, even inside the tenant. |
+| Portals (FR-075–078) | `/portal` (mobile-first, bottom tabs): home, routine, attendance calendar, results, fees and receipts, notices. Guardians switch between linked children. Every portal read is pinned to students linked to the caller (`students.user_id` / `guardians.user_id`). Anything else is "not found". Only `PUBLISHED` results appear. |
+
+Seeded portal logins (password as above): student `01711000101`; guardian with two children = the guardian's registered phone (printed by `pnpm db:seed`).
+
+### SRS §14.2 acceptance & security suite
+
+Integration and API/DB-level tests use **Vitest** (Jest-compatible API, already the repo's runner) in
+`apps/api/test/acceptance-srs-14-2.int.test.ts`. Each test runs against a throwaway database. The browser
+journeys use **Playwright** in `apps/e2e` (`pnpm e2e` against a migrated and seeded stack; already-running
+servers are reused).
+
+| # | Scenario | API / DB test | Browser (Playwright) |
+| --- | --- | --- | --- |
+| AC-01 | Cross-tenant IDOR | AC-01 (ids, lists, writes) | tenant isolation › URL tampering |
+| AC-02 | Tenant-switching attacks | AC-02 (forged claim, header, switch) | BFF refuses non-tenant / cross-site |
+| AC-03 | Teacher scope: attendance | AC-03 | — |
+| AC-04 | Teacher scope: marks | AC-04 | — |
+| AC-05 | Guardian linked-student isolation | AC-05 (+ cross-tenant guardian) | guardian portal isolation |
+| AC-06 | Enrollment history on promotion | AC-06 | — |
+| AC-07 | Published result immutability | AC-07 | portal shows published only |
+| AC-08 | Grading scale versioning | AC-08 | — |
+| AC-09 | Webhook verification & idempotency | AC-09 (forged, bad signature, 3× replay) | — |
+| AC-10 | Reversal immutability | AC-10 | — |
+| AC-11 | Private files via signed URLs | AC-11 (permission, tenant, unsigned, tampered) | — |
+| AC-12 | Refresh-token rotation & revocation | AC-12 (replay, logout, logout-all) | sign-out revokes relay access |
+
 ## Phase 5 — fees, financial ledger, reports
 
 Institution → student fees only. ShikkhaDesk's own SaaS billing (`subscriptions`, `saas_invoices`) is a
@@ -173,5 +206,8 @@ A test fails if any table with `tenant_id` lacks forced RLS.
 - PWA manifest + service worker for the teacher workspace.
 - Real gateway adapters (bKash / Nagad / SSLCommerz) behind `PaymentGateway`; the sandbox keeps its state in memory (single instance).
 - Public receipt verification is rate-limited per caller IP; behind the web relay that is the web server's IP — set `trust proxy` and forward the client IP before production.
-- Guardian/student portal payments (initiation is staff-only until the portals ship).
+- Online fee payment from the portals (gateway initiation is staff-only today).
+- Portal login invitations: linking a student or guardian record to a login is a seed or admin action; a self-service invite flow is next.
+- SMS/push delivery of notifications (in-app only for now; `NotificationPort` is ready for adapters).
+- Bell schedule and room editors in the UI (API ready; seeded data covers the demo).
 - Partial reversals (current reversals are always for the full payment).
