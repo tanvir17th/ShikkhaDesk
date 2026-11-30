@@ -24,6 +24,6 @@ import { TokenService } from "./token.service.js";
     InMemoryOutbox,
     { provide: NotificationPort, useExisting: InMemoryOutbox },
   ],
-  exports: [MembershipAdminService, AuthGuard, TokenService, PrincipalLoader, PasswordService, AuditService, NotificationPort, InMemoryOutbox],
+  exports: [AuthService, MembershipAdminService, AuthGuard, TokenService, PrincipalLoader, PasswordService, AuditService, NotificationPort, InMemoryOutbox],
 })
 export class IdentityModule {}

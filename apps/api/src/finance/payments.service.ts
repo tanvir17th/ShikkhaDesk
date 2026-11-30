@@ -224,8 +224,30 @@ export class PaymentsService {
   }
 
   // ── Online gateway (adapter pattern) ─────────────────────────────────────────
+  /** Staff-initiated online payment (finance scope). */
   async initiateOnline(p: Principal, input: OnlineInput) {
+    return this.startOnline(p, input, (tx, inv) => assertStudentFinance(tx, p, "payment.record", inv.student), (id) => `${this.env.PUBLIC_APP_URL}/finance/payments/${id}?gateway=return`);
+  }
+
+  /** Is the sandbox gateway (hosted test checkout) allowed in this environment? */
+  get sandboxEnabled() {
+    return this.env.PAYMENT_SANDBOX_ENABLED ?? this.env.NODE_ENV !== "production";
+  }
+
+  /**
+   * FR-064 / FR-069 — create a PENDING payment and a gateway checkout. Idempotent (BR-010): the
+   * same idempotency key + body returns the same payment; a different body is refused. The
+   * payment stays PENDING whatever the browser does — only the signed, verified webhook
+   * (handleWebhook) confirms it (BR-009).
+   */
+  async startOnline(
+    p: Principal,
+    input: { idempotencyKey: string; invoiceId: string; amountMinor?: bigint; provider: string },
+    access: (tx: AppTx, inv: { studentId: string; student: { id: string; institutionId: string } }) => Promise<unknown>,
+    returnUrl: (paymentId: string) => string,
+  ) {
     const tenantId = p.tenant!.tenantId;
+    if (input.provider === "sandbox" && !this.sandboxEnabled) throw new AppException("NOT_FOUND", "This payment method isn’t available.");
     const g = this.gateway(input.provider);
     const { idempotencyKey, ...body } = input;
     const hash = requestHash(body);
@@ -237,14 +259,16 @@ export class PaymentsService {
       (await this.db.run(async (tx) => {
         const inv = await tx.invoice.findUnique({ where: { id: input.invoiceId }, include: { student: { select: { id: true, institutionId: true } } } });
         if (!inv) throw new AppException("NOT_FOUND", "Invoice not found.");
-        await assertStudentFinance(tx, p, "payment.record", inv.student);
+        await access(tx, inv);
         if (inv.status === "VOID" || inv.status === "PAID") throw new AppException("CONFLICT", "This invoice has nothing left to pay.");
-        if (input.amountMinor > inv.subtotalMinor - inv.discountMinor - inv.paidMinor) throw new AppException("VALIDATION_FAILED", "The amount is more than what is due on this invoice.");
+        const due = inv.subtotalMinor - inv.discountMinor - inv.paidMinor;
+        const amount = input.amountMinor ?? due;
+        if (amount <= 0n || amount > due) throw new AppException("VALIDATION_FAILED", "The amount is more than what is due on this invoice.");
         const today = todayIso();
         const row = await tx.payment.create({
           data: {
             tenantId, institutionId: inv.institutionId, studentId: inv.studentId, number: await this.nextPaymentNumber(tx, today),
-            method: "ONLINE_GATEWAY", provider: g.provider, status: "PENDING", amountMinor: input.amountMinor, receivedOn: toDate(today),
+            method: "ONLINE_GATEWAY", provider: g.provider, status: "PENDING", amountMinor: amount, receivedOn: toDate(today),
             idempotencyKey, requestHash: hash, recordedById: p.userId, targetInvoiceId: inv.id, note: `Online payment for ${inv.number}`,
           },
         });
@@ -254,7 +278,7 @@ export class PaymentsService {
     if (payment.status !== "PENDING") return { paymentId: payment.id, status: payment.status, redirectUrl: null };
     const session = await g.createCheckout({
       merchantRef: payment.id, amountMinor: payment.amountMinor, currency: payment.currency, description: payment.number,
-      returnUrl: `${this.env.PUBLIC_APP_URL}/finance/payments/${payment.id}?gateway=return`,
+      returnUrl: returnUrl(payment.id),
     });
     return { paymentId: payment.id, status: payment.status, redirectUrl: session.redirectUrl };
   }

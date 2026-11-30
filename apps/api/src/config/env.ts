@@ -34,6 +34,10 @@ const envSchema = z.object({
   /** Outbound messaging adapters. "mock" logs and records the attempt without sending. */
   SMS_PROVIDER: z.enum(["mock", "disabled"]).default("mock"),
   EMAIL_PROVIDER: z.enum(["mock", "disabled"]).default("mock"),
+  /** Sandbox payment gateway (test checkout, no real money). Default: on outside production. */
+  PAYMENT_SANDBOX_ENABLED: z.stringbool().optional(),
+  /** Outbound push adapter. "mock" records + logs (FCM / APNs adapters plug in here). */
+  PUSH_PROVIDER: z.enum(["mock", "disabled"]).default("mock"),
   /** Optional explicit Chromium for the PDF renderer (e.g. /usr/bin/chromium in a container). */
   PDF_CHROMIUM_PATH: z.string().optional(),
   /** How long finished background exports stay downloadable. */

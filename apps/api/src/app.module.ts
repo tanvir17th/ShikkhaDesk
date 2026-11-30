@@ -24,6 +24,7 @@ import { AdmissionsModule } from "./admissions/admissions.module.js";
 import { TimetableModule } from "./timetable/timetable.module.js";
 import { CommunicationModule } from "./communication/communication.module.js";
 import { PortalModule } from "./portal/portal.controller.js";
+import { InvitationsModule } from "./invitations/invitations.module.js";
 import { JobsModule } from "./jobs/job-queue.service.js";
 import { PdfModule } from "./pdf/documents.service.js";
 
@@ -58,6 +59,7 @@ import { PdfModule } from "./pdf/documents.service.js";
     TimetableModule,
     CommunicationModule,
     PortalModule,
+    InvitationsModule,
   ],
   controllers: [HealthController],
   providers: [

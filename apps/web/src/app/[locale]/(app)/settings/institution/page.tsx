@@ -70,20 +70,24 @@ function Policies() {
       {!q.data ? (
         q.error ? <ErrorBlock error={q.error} onRetry={() => q.refetch()} /> : <LoadingBlock rows={1} />
       ) : (
-        <div className="flex items-start gap-4 px-4 py-4">
-          <div className="min-w-0 flex-1">
-            <label htmlFor="p-absence" className="text-sm font-medium">{t("absenceAlerts")}</label>
-            <p id="p-absence-hint" className="mt-0.5 text-xs text-muted-foreground">{t("absenceAlertsHint")}</p>
-            {readOnly && <p className="mt-1 text-xs text-muted-foreground">{t("ownerOnly")}</p>}
-          </div>
-          <Switch
-            id="p-absence"
-            aria-describedby="p-absence-hint"
-            checked={q.data.notifyGuardianOnAbsence}
-            disabled={readOnly || saving}
-            onCheckedChange={(v) => void update({ notifyGuardianOnAbsence: v })}
-          />
-        </div>
+        <ul className="divide-y">
+          {(["notifyGuardianOnAbsence", "smsAnnouncements", "pushNotifications"] as const).map((key) => (
+            <li key={key} className="flex items-start gap-4 px-4 py-4">
+              <div className="min-w-0 flex-1">
+                <label htmlFor={`p-${key}`} className="text-sm font-medium">{t(`policy.${key}.label`)}</label>
+                <p id={`p-${key}-hint`} className="mt-0.5 text-xs text-muted-foreground">{t(`policy.${key}.hint`)}</p>
+              </div>
+              <Switch
+                id={`p-${key}`}
+                aria-describedby={`p-${key}-hint`}
+                checked={q.data![key]}
+                disabled={readOnly || saving}
+                onCheckedChange={(v) => void update({ [key]: v })}
+              />
+            </li>
+          ))}
+          {readOnly && <li className="px-4 py-2 text-xs text-muted-foreground">{t("ownerOnly")}</li>}
+        </ul>
       )}
     </Section>
   );

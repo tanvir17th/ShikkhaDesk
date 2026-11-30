@@ -5,7 +5,8 @@
 import type { INestApplication } from "@nestjs/common";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AbsenceAlertsService } from "../src/communication/absence-alerts.service.js";
-import { MockMessaging } from "../src/communication/messaging.js";
+import { normalizeBdPhone } from "@shikkhadesk/shared";
+import { SandboxChannels as MockMessaging } from "../src/communication/channels.js";
 import { api, bearer, createApp, ensureTeacher, fixtures, login, ownerDb, PURE_TEACHER } from "./helpers.js";
 
 let app: INestApplication;
@@ -218,7 +219,7 @@ describe("guardian absence alerts (FR-052, FR-074)", () => {
   });
 
   it("is a tenant policy: off by default, readable by admins, changeable only by the owner (audited)", async () => {
-    expect((await api(app).get(`${T}/settings`).set(bearer(admin)).expect(200)).body).toEqual({ notifyGuardianOnAbsence: false });
+    expect((await api(app).get(`${T}/settings`).set(bearer(admin)).expect(200)).body).toEqual({ notifyGuardianOnAbsence: false, smsAnnouncements: false, pushNotifications: true });
     await api(app).patch(`${T}/settings`).set(bearer(admin)).send({ notifyGuardianOnAbsence: true }).expect(403);
     await api(app).get(`${T}/settings`).set(bearer(teacher)).expect(403);
     await api(app).patch(`${T}/settings`).set(bearer(owner)).send({}).expect(400);
@@ -251,12 +252,12 @@ describe("guardian absence alerts (FR-052, FR-074)", () => {
     });
     const sms = attempts.filter((a) => a.channel === "SMS");
     expect(sms).toHaveLength(links.length);
-    expect(sms.every((a) => a.status === "SENT" && a.attempts === 1 && a.provider === "mock-sms")).toBe(true);
+    expect(sms.every((a) => a.status === "SENT" && a.attempts === 1 && a.provider === "sandbox-sms")).toBe(true);
     // Masked destination only — never the number or the message text.
-    expect(sms.map((a) => a.recipientMasked)).toContain(`${guardian.phone.slice(0, 3)}*****${guardian.phone.slice(-3)}`);
+    expect(sms.map((a) => a.recipientMasked)).toContain(`+88*****${guardian.phone.slice(-3)}`);
     expect(JSON.stringify(attempts)).not.toContain(guardian.phone);
     expect(attempts.filter((a) => a.channel === "EMAIL")).toHaveLength(links.filter((l) => l.guardian.email).length);
-    expect(MockMessaging.sent.filter((m) => m.channel === "sms").map((m) => m.to).sort()).toEqual(links.map((l) => l.guardian.phone).sort());
+    expect(MockMessaging.sent.filter((m) => m.channel === "SMS").map((m) => m.to).sort()).toEqual(links.map((l) => normalizeBdPhone(l.guardian.phone)).sort());
 
     // Guardians of PRESENT classmates got nothing; nor did the other tenant.
     presentGuardianUserIds = (await db.guardian.findMany({
@@ -287,21 +288,21 @@ describe("guardian absence alerts (FR-052, FR-074)", () => {
   });
 
   it("a failed SMS is logged as FAILED and only that one is retried", async () => {
-    MockMessaging.failFor.add(guardian.phone);
+    MockMessaging.failFor.add(normalizeBdPhone(guardian.phone)!);
     const svc = app.get(AbsenceAlertsService);
     // Submit with the worker racing us is fine: whichever run sends first, the phone fails.
     const r = await submitRollCall([child.id]);
     const key = (id: string) => ({ tenantId: fx.a.id, dedupeKey: { startsWith: `absence:${r.sessionId}:${child.id}` }, channel: "SMS" as const, recipientMasked: id });
-    const masked = `${guardian.phone.slice(0, 3)}*****${guardian.phone.slice(-3)}`;
+    const masked = `+88*****${guardian.phone.slice(-3)}`;
     const failed = await eventually(() => db.deliveryAttempt.findFirst({ where: { ...key(masked), status: "FAILED" } }));
     expect(failed.lastError).toMatch(/rejected/);
-    MockMessaging.failFor.delete(guardian.phone);
+    MockMessaging.failFor.delete(normalizeBdPhone(guardian.phone)!);
     const sentBefore = MockMessaging.sent.length;
     await svc.process({ tenantId: fx.a.id, sessionId: r.sessionId });
     const ok = await eventually(() => db.deliveryAttempt.findFirst({ where: { ...key(masked), status: "SENT" } }));
     expect(ok.attempts).toBeGreaterThanOrEqual(2);
     // Only the previously failed message went out again.
-    expect(MockMessaging.sent.slice(sentBefore).map((m) => m.to)).toEqual([guardian.phone]);
+    expect(MockMessaging.sent.slice(sentBefore).map((m) => m.to)).toEqual([normalizeBdPhone(guardian.phone)]);
     expect(await db.notification.count({ where: { userId: guardian.userId, dedupeKey: `absence:${r.sessionId}:${child.id}` } })).toBe(1);
   });
 

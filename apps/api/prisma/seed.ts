@@ -36,7 +36,32 @@ const db = createControlClient(url);
 const passwords = new PasswordService();
 
 /** Layered: each layer runs only if its data is missing, so existing dev DBs upgrade in place. */
+/** Phone logins created by this seed (email logins are the reserved .test / example.test addresses). */
+const SEEDED_PHONES = ["01711000101", "01811000201", "01911000301"];
+
+/**
+ * One-time, explicit: give every DEMO account the current SEED_DEMO_PASSWORD (the seed only sets
+ * passwords when it creates accounts). Touches only seeded identities and signs them out.
+ */
+async function resetDemoPasswords() {
+  const guardianLogins = await db.guardian.findMany({ where: { userId: { not: null }, tenant: { slug: { in: ["dhaka-ideal", "ctg-model"] } } }, select: { userId: true } });
+  const where = {
+    OR: [
+      { email: { endsWith: ".test" } },
+      { email: SUPER_ADMIN_EMAIL },
+      { phone: { in: SEEDED_PHONES } },
+      { id: { in: guardianLogins.map((g) => g.userId!) } },
+    ],
+  };
+  const users = await db.user.findMany({ where, select: { id: true } });
+  const ids = users.map((u) => u.id);
+  await db.user.updateMany({ where: { id: { in: ids } }, data: { passwordHash: await passwords.hash(SEED_PASSWORD) } });
+  await db.refreshToken.updateMany({ where: { userId: { in: ids }, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: "password_reset" } });
+  console.log(`Demo passwords reset for ${ids.length} accounts (their sessions were signed out).`);
+}
+
 async function main() {
+  if (process.env.SEED_DEMO_RESET_PASSWORDS === "true") await resetDemoPasswords();
   if ((await db.tenant.count()) === 0) await seedIdentity();
   else console.log("Identity seed skipped: tenants already present.");
   await seedAcademics(db);

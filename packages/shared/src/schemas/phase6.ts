@@ -95,13 +95,21 @@ export const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 export const DEFAULT_SCHOOL_DAYS = [0, 1, 2, 3, 4] as const;
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24-hour HH:MM");
 
+export const ROOM_TYPES = ["CLASSROOM", "LAB", "LIBRARY", "HALL", "OFFICE", "OTHER"] as const;
+export type RoomType = (typeof ROOM_TYPES)[number];
 export const roomSchema = z.object({
   campusId: z.uuid(),
   code: codeSchema,
   name: trimmed(80),
   capacity: z.number().int().min(1).max(2000).nullable().optional(),
+  type: z.enum(ROOM_TYPES).default("CLASSROOM"),
   isActive: z.boolean().default(true),
 });
+/** Edit / deactivate a room (campus is fixed once created). */
+export const roomUpdateSchema = z
+  .object({ code: codeSchema, name: trimmed(80), capacity: z.number().int().min(1).max(2000).nullable(), type: z.enum(ROOM_TYPES), isActive: z.boolean() })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, "Nothing to update");
 
 /** One bell-schedule row. */
 export const periodRowSchema = z

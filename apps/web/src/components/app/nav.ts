@@ -1,4 +1,4 @@
-import { Bell, CalendarClock, CalendarDays, ClipboardList, Home, Megaphone, Trophy, Wallet, BadgePercent, BarChart3, BookOpen, Building2, CalendarRange, ClipboardCheck, FileSpreadsheet, FileText, GraduationCap, HandCoins, LayoutDashboard, Layers, NotebookPen, ReceiptText, Settings2, Upload, Users, type LucideIcon } from "lucide-react";
+import { Bell, CalendarClock, Clock3, CalendarDays, ClipboardList, Home, Megaphone, Trophy, Wallet, BadgePercent, BarChart3, BookOpen, Building2, CalendarRange, ClipboardCheck, FileSpreadsheet, FileText, GraduationCap, HandCoins, LayoutDashboard, Layers, NotebookPen, ReceiptText, Settings2, Upload, Users, type LucideIcon } from "lucide-react";
 import type { Permission } from "@shikkhadesk/shared";
 
 export interface AppNavItem {
@@ -6,7 +6,7 @@ export interface AppNavItem {
     | "nav.studentDirectory" | "nav.import" | "nav.staffDirectory" | "nav.years" | "nav.classesSections" | "nav.subjects" | "nav.grading" | "nav.institution"
     | "nav.takeAttendance" | "nav.attendanceSummary" | "nav.examsResults"
     | "nav.dashboard" | "nav.collect" | "nav.invoices" | "nav.payments" | "nav.concessions" | "nav.feeSetup" | "nav.reports"
-    | "nav.admissions" | "nav.timetable" | "nav.notices"
+    | "nav.admissions" | "nav.timetable" | "nav.timetableSetup" | "nav.notices"
     | "nav.portalHome" | "nav.portalTimetable" | "nav.portalAttendance" | "nav.portalResults" | "nav.portalFees" | "nav.portalNotices";
   href: string;
   icon: LucideIcon;
@@ -66,6 +66,7 @@ export const APP_NAV: AppNavGroup[] = [
     key: "nav.assessment",
     items: [
       { key: "nav.timetable", href: "/timetable", icon: CalendarClock, permission: "timetable.read" },
+      { key: "nav.timetableSetup", href: "/timetable/setup", icon: Clock3, permission: "timetable.manage" },
       { key: "nav.takeAttendance", href: "/attendance", icon: ClipboardCheck, permission: "attendance.read" },
       { key: "nav.attendanceSummary", href: "/attendance/summary", icon: BarChart3, permission: "attendance.read" },
       { key: "nav.examsResults", href: "/exams", icon: NotebookPen, permission: "exam.read" },

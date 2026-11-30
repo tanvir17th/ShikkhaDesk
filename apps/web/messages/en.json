@@ -50,7 +50,8 @@
     "portalAttendance": "Attendance",
     "portalResults": "Results",
     "portalFees": "Fees",
-    "portalNotices": "Notices"
+    "portalNotices": "Notices",
+    "timetableSetup": "Bell schedule & rooms"
   },
   "group": {
     "overview": "Overview",
@@ -196,7 +197,8 @@
     "optional": "4th subject",
     "componentFailed": "below pass marks",
     "gradingScale": "Grading scale",
-    "downloadTranscript": "Download mark sheet (PDF)"
+    "downloadTranscript": "Download mark sheet (PDF)",
+    "payNow": "Pay now"
   },
   "common": {
     "cancel": "Cancel",
@@ -281,7 +283,21 @@
     "policySaved": "Policy updated",
     "absenceAlerts": "Alert guardians when a student is absent",
     "absenceAlertsHint": "When a daily roll call is submitted, linked guardians of absent students get an in-app notification and an SMS / e-mail. Each absence is sent once.",
-    "ownerOnly": "Only the account owner can change this."
+    "ownerOnly": "Only the account owner can change this.",
+    "policy": {
+      "notifyGuardianOnAbsence": {
+        "label": "Alert guardians when a student is absent",
+        "hint": "After a daily roll call is submitted, linked guardians of absent students get an in-app notification, SMS, e-mail and push. Each absence is sent once."
+      },
+      "smsAnnouncements": {
+        "label": "Text notices by SMS",
+        "hint": "Recipients with a mobile number get an SMS with the notice title (the full text stays in the app). SMS costs money."
+      },
+      "pushNotifications": {
+        "label": "Push notifications",
+        "hint": "Send notices and absence alerts to the phones and browsers people registered."
+      }
+    }
   },
   "academics": {
     "yearsTitle": "Academic years & terms",
@@ -1062,5 +1078,116 @@
     "status": "{name}’s application for {klass}: {status}",
     "closed": "Admissions aren’t open here.",
     "privacy": "Your information is used only for this admission."
+  },
+  "ttSetup": {
+    "title": "Bell schedule & rooms",
+    "description": "Periods and rooms used by the timetable builder. Changes apply immediately.",
+    "bellSchedule": "Bell schedule",
+    "save": "Save",
+    "discard": "Discard",
+    "saved": "Bell schedule saved",
+    "noPeriods": "No periods yet — add the first one.",
+    "periodN": "Period {n}",
+    "label": "Label",
+    "labelPlaceholder": "Label (optional)",
+    "breakPlaceholder": "e.g. Tiffin break",
+    "start": "Period {n} start",
+    "end": "Period {n} end",
+    "break": "Break",
+    "breakN": "Period {n} is a break",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "remove": "Remove period {n}",
+    "addPeriod": "Add period",
+    "endBeforeStart": "Period {n} ends before it starts.",
+    "overlaps": "Period {n} starts before period {prev} ends.",
+    "scheduleHint": "Period numbers follow the order of the rows. A period that still has classes in the routine can't be removed or turned into a break — move those classes first.",
+    "rooms": "Rooms",
+    "addRoom": "Add room",
+    "editRoom": "Edit room {code}",
+    "activeRoom": "Room {code} active",
+    "noRooms": "No rooms yet.",
+    "inactive": "Inactive",
+    "seats": "{n} seats",
+    "bookings": "{n} routine slots",
+    "roomSaved": "Room saved",
+    "roomDeactivated": "Room deactivated — it can't be booked any more",
+    "roomActivated": "Room activated",
+    "campus": "Campus",
+    "code": "Room no.",
+    "name": "Name",
+    "type": "Type",
+    "capacity": "Capacity",
+    "cancel": "Cancel",
+    "types": {
+      "CLASSROOM": "Classroom",
+      "LAB": "Laboratory",
+      "LIBRARY": "Library",
+      "HALL": "Hall",
+      "OFFICE": "Office",
+      "OTHER": "Other"
+    }
+  },
+  "invites": {
+    "tab": "Portal access",
+    "title": "Student & guardian portal logins",
+    "hint": "Send a single-use link so they can create (or connect) their own login. Links expire after 7 days.",
+    "student": "Student",
+    "guardian": "Guardian",
+    "hasLogin": "Has login",
+    "noLogin": "No login",
+    "pending": "Invited · until {date}",
+    "status": {
+      "USED": "Used",
+      "REVOKED": "Cancelled",
+      "EXPIRED": "Expired",
+      "OPEN": "Open"
+    },
+    "alsoEmail": "Also e-mail",
+    "invite": "Invite",
+    "newLink": "New link",
+    "revoke": "Cancel link",
+    "revoked": "Invitation cancelled",
+    "issuedTitle": "Invitation link for {name}",
+    "issuedHint": "Share it privately (SMS, WhatsApp, printed slip). Valid once, until {date}.",
+    "link": "Invitation link",
+    "copy": "Copy",
+    "copied": "Copied",
+    "emailed": "Also sent by e-mail.",
+    "onceOnly": "This link is shown only now. If it's lost, create a new one — the old link stops working.",
+    "done": "Done",
+    "checking": "Checking your invitation…",
+    "badLink": "This invitation link isn't valid.",
+    "dead": {
+      "EXPIRED": "This invitation has expired",
+      "USED": "This invitation was already used",
+      "REVOKED": "This invitation was cancelled"
+    },
+    "askSchool": "Ask {school} for a new link.",
+    "welcomeStudent": "Welcome, {name}",
+    "welcomeGuardian": "Welcome, {name}",
+    "intro": "Set up your login to see your routine, attendance, results and fees.",
+    "forChildren": "You'll be able to follow: {children}.",
+    "newAccount": "Create a login",
+    "existingAccount": "I already have one",
+    "fullName": "Your full name",
+    "newPassword": "Choose a password",
+    "passwordHint": "At least 10 characters.",
+    "createAndLink": "Create login & continue",
+    "signInAndLink": "Sign in & connect",
+    "failed": "Couldn't accept the invitation."
+  },
+  "payment": {
+    "title": "Online payment",
+    "missing": "Payment not found.",
+    "confirmed": "Payment confirmed",
+    "confirmedHint": "The payment provider confirmed it. Receipt {receipt} is ready.",
+    "pending": "Waiting for confirmation",
+    "pendingHint": "We record a payment only when the payment provider confirms it to us directly — returning to this page isn't enough. This usually takes a few seconds.",
+    "failed": "Payment not completed",
+    "failedHint": "No money was recorded. You can try again from Fees.",
+    "viewReceipt": "View receipt",
+    "downloadReceipt": "Download PDF",
+    "backToFees": "Back to fees"
   }
 }

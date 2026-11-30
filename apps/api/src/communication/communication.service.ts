@@ -12,6 +12,7 @@ import { serialize } from "../common/serialize.js";
 import type { AppTx } from "../database/prisma.factory.js";
 import { TenantDb } from "../database/tenant-db.service.js";
 import type { Prisma } from "../generated/prisma/client.js";
+import { AnnouncementDeliveryService } from "./announcement-delivery.service.js";
 import { NotificationsService } from "./notifications.service.js";
 
 const PORTAL_ROLES = ["STUDENT", "GUARDIAN"];
@@ -23,6 +24,7 @@ export class CommunicationService {
     private readonly db: TenantDb,
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
+    private readonly delivery: AnnouncementDeliveryService,
   ) {}
 
   /** Students (and through them guardians) that an announcement targets. */
@@ -49,7 +51,7 @@ export class CommunicationService {
     assertCan(p, "communication.send", { institutionId: input.institutionId });
     if (input.audience === "STAFF" && (input.classId || input.sectionId)) throw new AppException("VALIDATION_FAILED", "Staff announcements can’t target a class.");
     const tenantId = p.tenant!.tenantId;
-    return this.db.run(
+    const out = await this.db.run(
       async (tx) => {
         if (input.classId) {
           const c = await tx.schoolClass.findUnique({ where: { id: input.classId } });
@@ -79,11 +81,14 @@ export class CommunicationService {
         });
         await tx.announcement.update({ where: { id: a.id }, data: { recipients: count } });
         await this.audit.inTenant(tx, { tenantId, action: "announcement.published", targetType: "announcement", targetId: a.id, metadata: { audience: input.audience, recipients: count } });
-        return serialize({ ...a, recipients: count });
+        return { view: serialize({ ...a, recipients: count }), id: a.id, recipients: [...recipients] };
       },
       undefined,
       { timeoutMs: 30_000 },
     );
+    // FR-072: SMS / push fan-out runs in the background, after the notice committed.
+    await this.delivery.enqueue({ tenantId, announcementId: out.id, recipients: out.recipients });
+    return out.view;
   }
 
   /** What THIS caller may read: managers see all; everyone else sees their audience only. */

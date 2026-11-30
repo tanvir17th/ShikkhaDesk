@@ -1,6 +1,6 @@
-import { Controller, Get, Module, Param, Query, Res } from "@nestjs/common";
+import { Body, Controller, Get, Module, Param, Post, Query, Res } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
-import { portalMonthQuerySchema } from "@shikkhadesk/shared";
+import { portalMonthQuerySchema, portalPaySchema } from "@shikkhadesk/shared";
 import { z } from "zod";
 import { AllowAuthenticated, CurrentPrincipal } from "../authz/decorators.js";
 import type { Principal } from "../authz/principal.js";
@@ -66,6 +66,18 @@ export class PortalController {
   @AllowAuthenticated()
   fees(@CurrentPrincipal() p: Principal, @Param("studentId", { schema: id }) studentId: string) {
     return this.portal.fees(p, studentId);
+  }
+
+  @Post("payments")
+  @AllowAuthenticated()
+  payNow(@CurrentPrincipal() p: Principal, @Body({ schema: portalPaySchema }) body: z.infer<typeof portalPaySchema>) {
+    return this.portal.payNow(p, body);
+  }
+
+  @Get("payments/:paymentId")
+  @AllowAuthenticated()
+  paymentStatus(@CurrentPrincipal() p: Principal, @Param("paymentId", { schema: id }) paymentId: string) {
+    return this.portal.paymentStatus(p, paymentId);
   }
 
   @Get("receipts/:paymentId")

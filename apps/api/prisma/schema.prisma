@@ -179,6 +179,9 @@ model Tenant {
   settings              TenantSettings?
   deliveryAttempts      DeliveryAttempt[]
   exportJobs            ExportJob[]
+  // Phase 8
+  portalInvitations     PortalInvitation[]
+  pushDevices           PushDevice[]
 
   @@map("tenants")
 }
@@ -302,6 +305,7 @@ model User {
   refreshTokens       RefreshToken[]
   passwordResetTokens PasswordResetToken[]
   notifications       Notification[]
+  pushDevices         PushDevice[]
 
   @@map("users")
 }
@@ -1053,6 +1057,7 @@ model Student {
   institution          Institution            @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
   photo                FileAsset?             @relation("StudentPhoto", fields: [tenantId, photoFileId], references: [tenantId, id], onDelete: Restrict)
   guardians            StudentGuardian[]
+  invitations          PortalInvitation[]
   enrollments          Enrollment[]
   statusHistory        StudentStatusHistory[]
   emergencyContacts    EmergencyContact[]
@@ -1124,8 +1129,9 @@ model Guardian {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  students StudentGuardian[]
+  tenant      Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  students    StudentGuardian[]
+  invitations PortalInvitation[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, phone])
@@ -1958,6 +1964,7 @@ model Room {
   code      String   @db.VarChar(32)
   name      String   @db.VarChar(80)
   capacity  Int?
+  type      RoomType @default(CLASSROOM)
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -2078,6 +2085,10 @@ model TenantSettings {
   tenantId                String   @id @map("tenant_id") @db.Uuid
   /// FR-052: alert linked guardians when a submitted roll call marks their child ABSENT.
   notifyGuardianOnAbsence Boolean  @default(false) @map("notify_guardian_on_absence")
+  /// FR-072: also text announcements to recipients with a phone (SMS costs money: opt-in).
+  smsAnnouncements        Boolean  @default(false) @map("sms_announcements")
+  /// FR-072: web / mobile push to registered devices.
+  pushNotifications       Boolean  @default(true) @map("push_notifications")
   updatedById             String?  @map("updated_by_id") @db.Uuid
   updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -2090,6 +2101,7 @@ enum DeliveryChannel {
   IN_APP
   SMS
   EMAIL
+  PUSH
 }
 
 enum DeliveryStatus {
@@ -2164,4 +2176,76 @@ model ExportJob {
   @@unique([tenantId, id])
   @@index([tenantId, requestedById, createdAt(sort: Desc)])
   @@map("export_jobs")
+}
+
+// ════════════════════════════════════════════════════════════════════════════════
+// Phase 8 — rooms, portal invitations (FR-003/029/030), push devices (FR-072)
+// ════════════════════════════════════════════════════════════════════════════════
+
+enum RoomType {
+  CLASSROOM
+  LAB
+  LIBRARY
+  HALL
+  OFFICE
+  OTHER
+}
+
+enum InvitationKind {
+  STUDENT
+  GUARDIAN
+}
+
+/// Single-use, time-limited link that binds a login to an existing Student or Guardian record.
+/// Only a SHA-256 of the token is stored; the token itself is shown once to the inviter.
+model PortalInvitation {
+  id          String         @id @default(uuid(7)) @db.Uuid
+  tenantId    String         @map("tenant_id") @db.Uuid
+  kind        InvitationKind
+  studentId   String?        @map("student_id") @db.Uuid
+  guardianId  String?        @map("guardian_id") @db.Uuid
+  tokenHash   String         @unique @map("token_hash") @db.Char(64)
+  sentTo      String?        @map("sent_to") @db.VarChar(80)
+  expiresAt   DateTime       @map("expires_at") @db.Timestamptz(3)
+  usedAt      DateTime?      @map("used_at") @db.Timestamptz(3)
+  usedById    String?        @map("used_by_id") @db.Uuid
+  revokedAt   DateTime?      @map("revoked_at") @db.Timestamptz(3)
+  createdById String         @map("created_by_id") @db.Uuid
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  student  Student?  @relation(fields: [tenantId, studentId], references: [tenantId, id], onDelete: Restrict)
+  guardian Guardian? @relation(fields: [tenantId, guardianId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, studentId])
+  @@index([tenantId, guardianId])
+  @@map("portal_invitations")
+}
+
+enum PushPlatform {
+  WEB
+  ANDROID
+  IOS
+}
+
+/// A device token for web / mobile push, registered by its signed-in owner (FR-072).
+model PushDevice {
+  id         String       @id @default(uuid(7)) @db.Uuid
+  tenantId   String       @map("tenant_id") @db.Uuid
+  userId     String       @map("user_id") @db.Uuid
+  platform   PushPlatform
+  token      String       @db.VarChar(512)
+  label      String?      @db.VarChar(80)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt DateTime     @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  revokedAt  DateTime?    @map("revoked_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, userId, token])
+  @@index([tenantId, userId])
+  @@map("push_devices")
 }

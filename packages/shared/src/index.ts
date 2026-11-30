@@ -15,3 +15,4 @@ export * from "./schemas/money.ts";
 export * from "./schemas/finance.ts";
 export * from "./schemas/phase6.ts";
 export * from "./schemas/phase7.ts";
+export * from "./schemas/phase8.ts";

@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, CreditCard, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { ErrorBlock, LoadingBlock } from "@/components/app/page";
+import { ErrorBlock, LoadingBlock, toastError } from "@/components/app/page";
+import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { api } from "@/lib/client/api";
 import { FinanceStatusBadge, Money } from "@/lib/client/finance";
@@ -15,6 +17,31 @@ interface Fees {
   dueMinor: string;
   invoices: { id: string; number: string; status: string; issueDate: string; dueDate: string; note: string | null; subtotalMinor: string; discountMinor: string; paidMinor: string; dueMinor: string; items: { description: string; amountMinor: string; discountMinor: string; paidMinor: string }[] }[];
   payments: { id: string; number: string; method: string; status: string; amountMinor: string; receivedOn: string; receipt: { number: string } | null }[];
+}
+
+/**
+ * FR-069 "Pay now": creates a PENDING payment and sends the payer to the gateway's checkout.
+ * One idempotency key per click-through, so a double tap can't create two payments (BR-010).
+ */
+function PayNow({ invoiceId, dueMinor }: { invoiceId: string; dueMinor: string }) {
+  const t = useTranslations("portal");
+  const [pending, setPending] = useState(false);
+  const pay = async () => {
+    setPending(true);
+    try {
+      const r = await api<{ paymentId: string; status: string; redirectUrl: string | null }>("tenant/portal/payments", { method: "POST", body: { idempotencyKey: crypto.randomUUID(), invoiceId } });
+      if (r.redirectUrl) window.location.assign(r.redirectUrl);
+      else setPending(false);
+    } catch (e) {
+      toastError(e);
+      setPending(false);
+    }
+  };
+  return (
+    <Button size="sm" disabled={pending} onClick={() => void pay()}>
+      {pending ? <Loader2 className="animate-spin" /> : <CreditCard />} {t("payNow")} · <Money minor={dueMinor} />
+    </Button>
+  );
 }
 
 /** FR-078: invoices, dues and receipts of the selected child. */
@@ -56,6 +83,11 @@ function FeeList({ child }: { child: PortalChild }) {
                   {i.status === "PAID" ? <Money minor={(BigInt(i.subtotalMinor) - BigInt(i.discountMinor)).toString()} /> : <><Money minor={i.dueMinor} className="font-semibold text-foreground" /> {tf("due").toLowerCase()}</>}
                 </span>
               </div>
+              {(i.status === "ISSUED" || i.status === "PARTIALLY_PAID") && BigInt(i.dueMinor) > 0n && (
+                <div className="mt-2 flex justify-end">
+                  <PayNow invoiceId={i.id} dueMinor={i.dueMinor} />
+                </div>
+              )}
             </li>
           ))}
         </ul>

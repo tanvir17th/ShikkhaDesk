@@ -1,4 +1,5 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
+import { ENV, type Env } from "../config/env.js";
 import { attendancePercent } from "@shikkhadesk/shared";
 import { can } from "../authz/access-policy.js";
 import type { Principal } from "../authz/principal.js";
@@ -26,6 +27,7 @@ export class PortalService {
     private readonly payments: PaymentsService,
     private readonly documents: DocumentsService,
     private readonly audit: AuditService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   private async linkedIds(tx: AppTx, p: Principal) {
@@ -209,6 +211,35 @@ export class PortalService {
         invoices: invoices.map((i) => ({ ...i, dueMinor: i.subtotalMinor - i.discountMinor - i.paidMinor })),
         payments,
       });
+    });
+  }
+
+  /**
+   * FR-069 "Pay now" for a linked student's invoice. Creates a PENDING payment + gateway
+   * checkout; the return page polls `paymentStatus` — confirmation only ever comes from the
+   * signed, server-verified webhook (BR-009), idempotent per key (BR-010).
+   */
+  async payNow(p: Principal, input: { idempotencyKey: string; invoiceId: string; amountMinor?: bigint; provider: string }) {
+    this.assertPortal(p);
+    return this.payments.startOnline(
+      p,
+      input,
+      async (tx, inv) => this.assertLinked(tx, p, inv.studentId),
+      (id) => `${this.env.PUBLIC_APP_URL}/payment/success?payment=${id}`,
+    );
+  }
+
+  /** What the return page shows: the LEDGER's status, never what the redirect claimed. */
+  async paymentStatus(p: Principal, paymentId: string) {
+    this.assertPortal(p);
+    return this.db.run(async (tx) => {
+      const pay = await tx.payment.findUnique({
+        where: { id: paymentId },
+        select: { id: true, number: true, status: true, amountMinor: true, studentId: true, provider: true, confirmedAt: true, receipt: { select: { number: true } }, targetInvoice: { select: { number: true } } },
+      });
+      if (!pay) throw new AppException("NOT_FOUND", "Payment not found.");
+      await this.assertLinked(tx, p, pay.studentId);
+      return serialize({ ...pay, receiptNumber: pay.receipt?.number ?? null, invoiceNumber: pay.targetInvoice?.number ?? null, receipt: undefined, targetInvoice: undefined });
     });
   }
 

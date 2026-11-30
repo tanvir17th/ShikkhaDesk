@@ -55,6 +55,15 @@ Seeded logins all use `ShikkhaDesk@2026!` (dev only):
 | headmaster@ctg-model.test | Chattogram Model School | TENANT_OWNER |
 | 01911000301 (mobile) | Chattogram Model School | GUARDIAN |
 
+## Phase 8 — bell schedule & rooms, portal invitations, online payment, SMS / push
+
+| Item | What shipped |
+| --- | --- |
+| Bell schedule & rooms (FR-044/045) | **Timetable → Bell schedule & rooms** (`/timetable/setup`, `timetable.manage`): edit, reorder (period number = row order), add/remove periods and breaks; rooms with number, name, campus, capacity and **type** (`PATCH tenant/timetable/rooms/:id`, deactivate keeps history). The API refuses schedule edits that overlap or would strand routine classes (a used period can't be removed or turned into a break) and refuses inactive / off-campus rooms in the builder. The builder re-reads everything immediately. |
+| Portal invitations (FR-003/029/030) | Student profile → **Portal access**: single-use, time-limited (7 days) links for the student and each guardian; optional e-mail; revoke; a new link kills the old. Only the token's SHA-256 is stored. Public **`/accept-invite`**: create a login or sign in with an existing one (normal lockout), then — in one transaction — claim the invite (race-safe single use), link `user_id`, add the STUDENT / GUARDIAN membership in that tenant only, audit, and start a session. Expired / used / revoked / unknown links fail closed. |
+| Online payment (FR-069, BR-009, BR-010) | Portal **Fees → Pay now** → idempotent PENDING payment (`POST tenant/portal/payments`, one key per click) → gateway checkout (sandbox simulator; `PaymentGateway` port ready for SSLCommerz / bKash / Nagad) → **`/payment/success`**, which only shows the ledger's status and polls it. Confirmation happens only via the signed webhook + server-side verify of transaction, amount and currency; replays are acknowledged without double-crediting. Sandbox: on outside production, `PAYMENT_SANDBOX_ENABLED=true` for demos. |
+| SMS & push (FR-072, FR-074) | `NotificationChannelAdapter` for **SMS** (any Bangladeshi format → `+880` E.164, landlines rejected), **e-mail** and **push**; sandbox drivers (`*_PROVIDER=mock`) ready to swap for Twilio / SSL Wireless / FCM / APNs. **`/tenant/notifications/devices`** registers and revokes the caller's own push tokens (owner-only RLS; tokens never echoed). The BullMQ `notifications` worker delivers absence alerts (in-app, SMS, e-mail, push) and announcements (SMS title-only when the tenant opts in, push), logging every `DeliveryAttempt` as SENT / FAILED / SKIPPED with provider reference and masked destination. Policies: *Settings → Institution → Notification policies*. |
+
 ## Phase 7 — portal results, period attendance, absence alerts, server PDFs, async exports
 
 | Item | What shipped |
@@ -211,19 +220,17 @@ A test fails if any table with `tenant_id` lacks forced RLS.
 
 ## Known follow-ups
 
-- Password-reset and invite-acceptance screens (API is ready).
+- Password-reset screens (API is ready).
 - Malware scanning adapter for uploads (files are marked `NOT_SCANNED` until one exists).
 - Section transfers within a year and roll re-numbering tools.
 - Redis-backed rate limiting + principal cache before running more than one API instance (limits are per visitor via `BFF_SHARED_SECRET`, but in-memory per instance).
-- Real SMS / e-mail gateway adapters behind `MessageProvider` (Phase 7 ships the mock + delivery log); reuse them for `NotificationPort`.
+- Real provider adapters behind `NotificationChannelAdapter` (Twilio / SSL Wireless SMS, SES e-mail, FCM / APNs push) and behind `PaymentGateway` (SSLCommerz / bKash / Nagad); the sandbox drivers define the contract.
+- Browser push subscription UI (service worker + VAPID) — the device-registration API is ready.
 - Replace the placeholder logo SVG (`apps/web/src/components/brand/logo.tsx`) with the official vector.
 - Server-side tenant resolution from subdomain → inline `tenantThemeCss()` in `<head>`.
 - Prisma 7.10's pg adapter logs a harmless `pg` deprecation warning for nested reads inside transactions (upstream).
 - PWA manifest + service worker for the teacher workspace.
-- Real gateway adapters (bKash / Nagad / SSLCommerz) behind `PaymentGateway`; the sandbox keeps its state in memory (single instance).
-- Online fee payment from the portals (gateway initiation is staff-only today).
-- Portal login invitations: linking a student or guardian record to a login is a seed or admin action; a self-service invite flow is next.
+- The sandbox gateway keeps its checkouts in memory (single API instance).
 - Absence alerts for attendance *corrections* to ABSENT after submission, and a delivery-log viewer for admins.
 - Scheduled cleanup job that deletes expired export files from object storage (they are already unreachable after expiry).
-- Bell schedule and room editors in the UI (API ready; seeded data covers the demo).
 - Partial reversals (current reversals are always for the full payment).

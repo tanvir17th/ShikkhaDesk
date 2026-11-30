@@ -415,6 +415,63 @@ M.setdefault("reports", {}).update({
   "auditHint": ("Every export is recorded in the audit log. Large exports are prepared in the background.", "প্রতিটি এক্সপোর্ট অডিট লগে সংরক্ষিত হয়। বড় এক্সপোর্ট ব্যাকগ্রাউন্ডে প্রস্তুত হয়।"),
 })
 
+# ── Phase 8: bell schedule & rooms, invitations, portal payments, SMS / push policies ──
+M["nav"]["timetableSetup"] = ("Bell schedule & rooms", "ঘণ্টা সূচি ও কক্ষ")
+M["ttSetup"] = {
+  "title": ("Bell schedule & rooms", "ঘণ্টা সূচি ও কক্ষ"),
+  "description": ("Periods and rooms used by the timetable builder. Changes apply immediately.", "রুটিন তৈরিতে ব্যবহৃত পিরিয়ড ও কক্ষ। পরিবর্তন সঙ্গে সঙ্গে কার্যকর হয়।"),
+  "bellSchedule": ("Bell schedule", "ঘণ্টা সূচি"), "save": ("Save", "সংরক্ষণ"), "discard": ("Discard", "বাতিল"), "saved": ("Bell schedule saved", "ঘণ্টা সূচি সংরক্ষিত"),
+  "noPeriods": ("No periods yet — add the first one.", "এখনো কোনো পিরিয়ড নেই — প্রথমটি যোগ করুন।"), "periodN": ("Period {n}", "পিরিয়ড {n}"),
+  "label": ("Label", "নাম"), "labelPlaceholder": ("Label (optional)", "নাম (ঐচ্ছিক)"), "breakPlaceholder": ("e.g. Tiffin break", "যেমন টিফিন বিরতি"),
+  "start": ("Period {n} start", "পিরিয়ড {n} শুরু"), "end": ("Period {n} end", "পিরিয়ড {n} শেষ"), "break": ("Break", "বিরতি"), "breakN": ("Period {n} is a break", "পিরিয়ড {n} বিরতি"),
+  "moveUp": ("Move up", "উপরে নিন"), "moveDown": ("Move down", "নিচে নিন"), "remove": ("Remove period {n}", "পিরিয়ড {n} সরান"), "addPeriod": ("Add period", "পিরিয়ড যোগ করুন"),
+  "endBeforeStart": ("Period {n} ends before it starts.", "পিরিয়ড {n} শুরুর আগেই শেষ হচ্ছে।"), "overlaps": ("Period {n} starts before period {prev} ends.", "পিরিয়ড {prev} শেষ হওয়ার আগেই পিরিয়ড {n} শুরু হচ্ছে।"),
+  "scheduleHint": ("Period numbers follow the order of the rows. A period that still has classes in the routine can't be removed or turned into a break — move those classes first.", "সারির ক্রম অনুযায়ী পিরিয়ড নম্বর হয়। রুটিনে ক্লাস থাকা পিরিয়ড সরানো বা বিরতি করা যায় না — আগে ক্লাসগুলো সরান।"),
+  "rooms": ("Rooms", "কক্ষ"), "addRoom": ("Add room", "কক্ষ যোগ করুন"), "editRoom": ("Edit room {code}", "কক্ষ {code} সম্পাদনা"), "activeRoom": ("Room {code} active", "কক্ষ {code} সক্রিয়"),
+  "noRooms": ("No rooms yet.", "এখনো কোনো কক্ষ নেই।"), "inactive": ("Inactive", "নিষ্ক্রিয়"), "seats": ("{n} seats", "{n} আসন"), "bookings": ("{n} routine slots", "রুটিনে {n}টি"),
+  "roomSaved": ("Room saved", "কক্ষ সংরক্ষিত"), "roomDeactivated": ("Room deactivated — it can't be booked any more", "কক্ষ নিষ্ক্রিয় — আর বরাদ্দ করা যাবে না"), "roomActivated": ("Room activated", "কক্ষ সক্রিয়"),
+  "campus": ("Campus", "ক্যাম্পাস"), "code": ("Room no.", "কক্ষ নং"), "name": ("Name", "নাম"), "type": ("Type", "ধরন"), "capacity": ("Capacity", "ধারণক্ষমতা"), "cancel": ("Cancel", "বাতিল"),
+  "types": {"CLASSROOM": ("Classroom", "শ্রেণিকক্ষ"), "LAB": ("Laboratory", "ল্যাবরেটরি"), "LIBRARY": ("Library", "গ্রন্থাগার"), "HALL": ("Hall", "হলরুম"), "OFFICE": ("Office", "অফিস"), "OTHER": ("Other", "অন্যান্য")},
+}
+M["invites"] = {
+  "tab": ("Portal access", "পোর্টাল অ্যাক্সেস"), "title": ("Student & guardian portal logins", "শিক্ষার্থী ও অভিভাবকের পোর্টাল লগইন"),
+  "hint": ("Send a single-use link so they can create (or connect) their own login. Links expire after 7 days.", "একবার ব্যবহারযোগ্য লিংক পাঠান যাতে তারা নিজেদের লগইন তৈরি (বা যুক্ত) করতে পারেন। লিংক ৭ দিনে মেয়াদোত্তীর্ণ হয়।"),
+  "student": ("Student", "শিক্ষার্থী"), "guardian": ("Guardian", "অভিভাবক"), "hasLogin": ("Has login", "লগইন আছে"), "noLogin": ("No login", "লগইন নেই"),
+  "pending": ("Invited · until {date}", "আমন্ত্রিত · {date} পর্যন্ত"), "status": {"USED": ("Used", "ব্যবহৃত"), "REVOKED": ("Cancelled", "বাতিল"), "EXPIRED": ("Expired", "মেয়াদোত্তীর্ণ"), "OPEN": ("Open", "খোলা")},
+  "alsoEmail": ("Also e-mail", "ই-মেইলেও পাঠান"), "invite": ("Invite", "আমন্ত্রণ"), "newLink": ("New link", "নতুন লিংক"), "revoke": ("Cancel link", "লিংক বাতিল"), "revoked": ("Invitation cancelled", "আমন্ত্রণ বাতিল হয়েছে"),
+  "issuedTitle": ("Invitation link for {name}", "{name} এর আমন্ত্রণ লিংক"), "issuedHint": ("Share it privately (SMS, WhatsApp, printed slip). Valid once, until {date}.", "গোপনে পাঠান (এসএমএস, হোয়াটসঅ্যাপ, ছাপা স্লিপ)। একবারই ব্যবহারযোগ্য, {date} পর্যন্ত।"),
+  "link": ("Invitation link", "আমন্ত্রণ লিংক"), "copy": ("Copy", "কপি"), "copied": ("Copied", "কপি হয়েছে"), "emailed": ("Also sent by e-mail.", "ই-মেইলেও পাঠানো হয়েছে।"),
+  "onceOnly": ("This link is shown only now. If it's lost, create a new one — the old link stops working.", "এই লিংক শুধু এখনই দেখানো হচ্ছে। হারালে নতুন লিংক তৈরি করুন — পুরোনোটি আর কাজ করবে না।"), "done": ("Done", "সম্পন্ন"),
+  "checking": ("Checking your invitation…", "আপনার আমন্ত্রণ যাচাই হচ্ছে…"), "badLink": ("This invitation link isn't valid.", "এই আমন্ত্রণ লিংকটি সঠিক নয়।"),
+  "dead": {"EXPIRED": ("This invitation has expired", "এই আমন্ত্রণের মেয়াদ শেষ"), "USED": ("This invitation was already used", "এই আমন্ত্রণ ইতোমধ্যে ব্যবহৃত"), "REVOKED": ("This invitation was cancelled", "এই আমন্ত্রণ বাতিল করা হয়েছে")},
+  "askSchool": ("Ask {school} for a new link.", "নতুন লিংকের জন্য {school} এ যোগাযোগ করুন।"),
+  "welcomeStudent": ("Welcome, {name}", "স্বাগতম, {name}"), "welcomeGuardian": ("Welcome, {name}", "স্বাগতম, {name}"),
+  "intro": ("Set up your login to see your routine, attendance, results and fees.", "রুটিন, হাজিরা, ফলাফল ও ফি দেখতে আপনার লগইন তৈরি করুন।"),
+  "forChildren": ("You'll be able to follow: {children}.", "আপনি দেখতে পারবেন: {children}।"),
+  "newAccount": ("Create a login", "নতুন লগইন"), "existingAccount": ("I already have one", "আমার আগে থেকেই আছে"),
+  "fullName": ("Your full name", "আপনার পূর্ণ নাম"), "newPassword": ("Choose a password", "পাসওয়ার্ড দিন"), "passwordHint": ("At least 10 characters.", "কমপক্ষে ১০ অক্ষর।"),
+  "createAndLink": ("Create login & continue", "লগইন তৈরি করে এগিয়ে যান"), "signInAndLink": ("Sign in & connect", "সাইন ইন করে যুক্ত করুন"), "failed": ("Couldn't accept the invitation.", "আমন্ত্রণ গ্রহণ করা যায়নি।"),
+}
+M["portal"].update({"payNow": ("Pay now", "এখনই পরিশোধ")})
+M["payment"] = {
+  "title": ("Online payment", "অনলাইন পেমেন্ট"), "missing": ("Payment not found.", "পেমেন্ট পাওয়া যায়নি।"),
+  "confirmed": ("Payment confirmed", "পেমেন্ট নিশ্চিত হয়েছে"), "confirmedHint": ("The payment provider confirmed it. Receipt {receipt} is ready.", "পেমেন্ট প্রদানকারী নিশ্চিত করেছে। রসিদ {receipt} প্রস্তুত।"),
+  "pending": ("Waiting for confirmation", "নিশ্চিতকরণের অপেক্ষায়"),
+  "pendingHint": ("We record a payment only when the payment provider confirms it to us directly — returning to this page isn't enough. This usually takes a few seconds.", "পেমেন্ট প্রদানকারী সরাসরি আমাদের নিশ্চিত করলেই পেমেন্ট রেকর্ড হয় — এই পাতায় ফেরা যথেষ্ট নয়। সাধারণত কয়েক সেকেন্ড লাগে।"),
+  "failed": ("Payment not completed", "পেমেন্ট সম্পন্ন হয়নি"), "failedHint": ("No money was recorded. You can try again from Fees.", "কোনো টাকা রেকর্ড হয়নি। ফি পাতা থেকে আবার চেষ্টা করুন।"),
+  "viewReceipt": ("View receipt", "রসিদ দেখুন"), "downloadReceipt": ("Download PDF", "PDF ডাউনলোড"), "backToFees": ("Back to fees", "ফি পাতায় ফিরুন"),
+}
+M["institution"].update({
+  "policy": {
+    "notifyGuardianOnAbsence": {"label": ("Alert guardians when a student is absent", "শিক্ষার্থী অনুপস্থিত হলে অভিভাবককে জানান"),
+      "hint": ("After a daily roll call is submitted, linked guardians of absent students get an in-app notification, SMS, e-mail and push. Each absence is sent once.", "দৈনিক হাজিরা জমার পর অনুপস্থিত শিক্ষার্থীর সংযুক্ত অভিভাবক অ্যাপ বিজ্ঞপ্তি, এসএমএস, ই-মেইল ও পুশ পাবেন। প্রতিটি অনুপস্থিতি একবারই পাঠানো হয়।")},
+    "smsAnnouncements": {"label": ("Text notices by SMS", "নোটিশ এসএমএসে পাঠান"),
+      "hint": ("Recipients with a mobile number get an SMS with the notice title (the full text stays in the app). SMS costs money.", "মোবাইল নম্বর থাকা প্রাপকেরা নোটিশের শিরোনাম এসএমএসে পাবেন (পূর্ণ লেখা অ্যাপে থাকবে)। এসএমএসে খরচ হয়।")},
+    "pushNotifications": {"label": ("Push notifications", "পুশ নোটিফিকেশন"),
+      "hint": ("Send notices and absence alerts to the phones and browsers people registered.", "নিবন্ধিত ফোন ও ব্রাউজারে নোটিশ ও অনুপস্থিতির সতর্কবার্তা পাঠান।")},
+  },
+})
+
 def split(node, idx):
     return {k: (split(v, idx) if isinstance(v, dict) else v[idx]) for k, v in node.items()}
 

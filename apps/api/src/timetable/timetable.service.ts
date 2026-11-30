@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { findTimetableConflicts, type periodRowSchema, type roomSchema, type TimetableEntryInput } from "@shikkhadesk/shared";
+import { findTimetableConflicts, type periodRowSchema, type roomSchema, type roomUpdateSchema, type TimetableEntryInput } from "@shikkhadesk/shared";
 import type { z } from "zod";
 import { myTeachingSections } from "../academic/teaching-scope.js";
 import { AuditService } from "../audit/audit.service.js";
@@ -30,8 +30,31 @@ export class TimetableService {
   ) {}
 
   // ── Rooms & periods ─────────────────────────────────────────────────────────
-  rooms(p: Principal, campusId?: string) {
-    return this.db.run(async (tx) => serialize(await tx.room.findMany({ where: { campusId }, orderBy: [{ campusId: "asc" }, { code: "asc" }], include: { campus: { select: { name: true } } } })));
+  rooms(p: Principal, campusId?: string, activeOnly = false) {
+    return this.db.run(async (tx) =>
+      serialize(
+        await tx.room.findMany({
+          where: { campusId, ...(activeOnly ? { isActive: true } : {}) },
+          orderBy: [{ campusId: "asc" }, { code: "asc" }],
+          include: { campus: { select: { name: true, institutionId: true } }, _count: { select: { entries: true } } },
+        }),
+      ),
+    );
+  }
+
+  /** Edit or (de)activate a room. A deactivated room keeps its routine history but can't be booked. */
+  async updateRoom(p: Principal, id: string, input: z.infer<typeof roomUpdateSchema>) {
+    return this.db.run(async (tx) => {
+      const room = await tx.room.findUnique({ where: { id }, include: { campus: { select: { institutionId: true } } } });
+      if (!room) throw new AppException("NOT_FOUND", "Room not found.");
+      assertCan(p, "timetable.manage", { institutionId: room.campus.institutionId, campusId: room.campusId });
+      const updated = await tx.room.update({ where: { id }, data: input });
+      await this.audit.inTenant(tx, {
+        tenantId: room.tenantId, action: input.isActive === false ? "timetable.room_deactivated" : "timetable.room_updated", targetType: "room", targetId: id,
+        metadata: { changed: Object.keys(input), code: updated.code },
+      });
+      return serialize(updated);
+    });
   }
 
   async createRoom(p: Principal, input: z.infer<typeof roomSchema>) {
@@ -39,7 +62,9 @@ export class TimetableService {
       const campus = await tx.campus.findUnique({ where: { id: input.campusId } });
       if (!campus) throw new AppException("NOT_FOUND", "Campus not found.");
       assertCan(p, "timetable.manage", { institutionId: campus.institutionId, campusId: campus.id });
-      return serialize(await tx.room.create({ data: { ...input, capacity: input.capacity ?? null, tenantId: p.tenant!.tenantId } }));
+      const room = await tx.room.create({ data: { ...input, capacity: input.capacity ?? null, tenantId: p.tenant!.tenantId } });
+      await this.audit.inTenant(tx, { tenantId: room.tenantId, action: "timetable.room_created", targetType: "room", targetId: room.id, metadata: { code: room.code, type: room.type } });
+      return serialize(room);
     });
   }
 
@@ -57,6 +82,17 @@ export class TimetableService {
     }
     const tenantId = p.tenant!.tenantId;
     return this.db.run(async (tx) => {
+      // Routine entries point at period NUMBERS: a teaching period that still has classes can't
+      // disappear or turn into a break — move those classes in the builder first.
+      const teaching = new Set(sorted.filter((x) => !x.isBreak).map((x) => x.number));
+      const used = await tx.timetableEntry.groupBy({ by: ["period"], where: { section: { class: { institutionId } } }, _count: { _all: true } });
+      const stranded = used.filter((u) => !teaching.has(u.period));
+      if (stranded.length) {
+        throw new AppException(
+          "CONFLICT",
+          stranded.map((u) => `Period ${u.period} still has ${u._count._all} class${u._count._all === 1 ? "" : "es"} in the routine`).join("; ") + " — move or remove them in the timetable builder first.",
+        );
+      }
       await tx.period.deleteMany({ where: { institutionId } });
       await tx.period.createMany({ data: sorted.map((x) => ({ ...x, label: x.label ?? null, institutionId, tenantId })) });
       await this.audit.inTenant(tx, { tenantId, action: "timetable.periods_updated", targetType: "institution", targetId: institutionId, metadata: { periods: sorted.length } });
@@ -131,6 +167,10 @@ export class TimetableService {
       if (input.teacherId) {
         const t = await tx.teacherProfile.findUnique({ where: { id: input.teacherId }, include: { employee: true } });
         if (!t?.isActive || t.employee.status !== "ACTIVE") throw new AppException("VALIDATION_FAILED", "Choose an active teacher.");
+      }
+      if (input.roomId) {
+        const room = await tx.room.findUnique({ where: { id: input.roomId } });
+        if (!room?.isActive || room.campusId !== s.campusId) throw new AppException("VALIDATION_FAILED", "Choose an active room on this section’s campus.");
       }
       const existing = await tx.timetableEntry.findFirst({ where: { academicYearId: input.academicYearId, sectionId: input.sectionId, dayOfWeek: input.dayOfWeek, period: input.period } });
       const found = await this.conflicts(tx, input, existing?.id);

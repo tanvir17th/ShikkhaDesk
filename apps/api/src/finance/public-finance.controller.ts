@@ -48,7 +48,7 @@ export class PublicFinanceController {
 
   // ── Sandbox hosted checkout (dev/test only) ─────────────────────────────────
   private sandboxOnly() {
-    if (this.env.NODE_ENV === "production") throw new AppException("NOT_FOUND", "Not found.");
+    if (!this.payments.sandboxEnabled) throw new AppException("NOT_FOUND", "Not found.");
   }
 
   @Public()

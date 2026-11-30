@@ -34,6 +34,16 @@ export class AuthService {
 
   // ── Login (FR-001) ─────────────────────────────────────────────────────────
   async login(input: LoginInput): Promise<SessionResponse> {
+    const user = await this.authenticate(input.identifier, input.password);
+    return this.startSession(user.id, input.tenantSlug, input.password);
+  }
+
+  /**
+   * Password check with lockout + audit (shared by login and invitation acceptance).
+   * Returns the user or throws INVALID_CREDENTIALS — never says which part was wrong.
+   */
+  async authenticate(identifier: string, password: string) {
+    const input = { identifier, password };
     const where = input.identifier.includes("@") ? { email: input.identifier } : { phone: input.identifier };
     const user = await this.db.user.findUnique({ where });
 
@@ -65,12 +75,21 @@ export class AuthService {
       });
       throw INVALID();
     }
+    return user;
+  }
 
+  /**
+   * Opens a session for an authenticated user. `tenantHint` is a slug (subdomain) or a tenant id
+   * the caller has just been verified for; it is checked against active memberships.
+   */
+  async startSession(userId: string, tenantHint?: string, password?: string): Promise<SessionResponse> {
+    const user = await this.db.user.findUniqueOrThrow({ where: { id: userId } });
+    const input = { tenantSlug: tenantHint, password };
     const memberships = await this.activeMemberships(user.id);
     let activeTenantId: string | null = null;
     if (input.tenantSlug) {
       // Subdomain hint is verified, never trusted.
-      const m = memberships.find((x) => x.tenantSlug === input.tenantSlug);
+      const m = memberships.find((x) => x.tenantSlug === input.tenantSlug || x.tenantId === input.tenantSlug);
       if (!m) throw new AppException("MEMBERSHIP_INACTIVE", "You don’t have access to this institution.");
       activeTenantId = m.tenantId;
     } else if (memberships.length === 1) {
@@ -83,7 +102,7 @@ export class AuthService {
         failedLoginCount: 0,
         lockedUntil: null,
         lastLoginAt: new Date(),
-        ...(this.passwords.needsRehash(user.passwordHash) ? { passwordHash: await this.passwords.hash(input.password) } : {}),
+        ...(input.password && user.passwordHash && this.passwords.needsRehash(user.passwordHash) ? { passwordHash: await this.passwords.hash(input.password) } : {}),
       },
     });
 

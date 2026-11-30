@@ -18,7 +18,7 @@ export class TenantSettingsService {
 
   static async read(tx: AppTx, tenantId: string): Promise<TenantSettings> {
     const s = await tx.tenantSettings.findUnique({ where: { tenantId } });
-    return s ? { notifyGuardianOnAbsence: s.notifyGuardianOnAbsence } : { ...DEFAULT_TENANT_SETTINGS };
+    return s ? { notifyGuardianOnAbsence: s.notifyGuardianOnAbsence, smsAnnouncements: s.smsAnnouncements, pushNotifications: s.pushNotifications } : { ...DEFAULT_TENANT_SETTINGS };
   }
 
   get(p: Principal) {

@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PortalAccess } from "./portal-access";
 import { Textarea } from "@/components/ui/textarea";
 import { Link } from "@/i18n/navigation";
 import { api, qs } from "@/lib/client/api";
@@ -25,6 +26,7 @@ import { useToday } from "@/lib/client/today";
 export function StudentProfileView({ studentId }: { studentId: string }) {
   const t = useTranslations("students");
   const tt = useTranslations("transcript");
+  const ti = useTranslations("invites");
   const lang = useLocale();
   const q = useQuery({ queryKey: ["student", studentId], queryFn: () => api<StudentProfile>(`tenant/students/${studentId}`) });
   if (q.isLoading) return <LoadingBlock rows={10} />;
@@ -63,6 +65,7 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
             <TabsTrigger value="guardians">{t("guardians")}</TabsTrigger>
             <TabsTrigger value="enrollments">{t("enrollmentHistory")}</TabsTrigger>
             <TabsTrigger value="history">{t("statusHistory")}</TabsTrigger>
+            <TabsTrigger value="portal">{ti("tab")}</TabsTrigger>
             <TabsTrigger value="results">{tt("results")} · {tt("attendance")}</TabsTrigger>
           </TabsList>
           <TabsContent value="overview" className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -130,6 +133,9 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
                 ))}
               </ol>
             </Section>
+          </TabsContent>
+          <TabsContent value="portal" className="mt-4">
+            <PortalAccess studentId={s.id} canManage={s.canManage} />
           </TabsContent>
           <TabsContent value="results" className="mt-4">
             <ResultsAndAttendance studentId={s.id} />
