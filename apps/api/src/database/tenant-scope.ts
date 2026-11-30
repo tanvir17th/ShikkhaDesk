@@ -2,14 +2,15 @@ import type { AppPrismaClient, AppTx } from "./prisma.factory.js";
 
 export interface DbScope {
   tenantId: string;
-  userId: string;
+  /** null = system actor (e.g. a verified payment-gateway webhook). */
+  userId: string | null;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function assertScope(scope: DbScope) {
   // Values come from the verified principal, but never let anything but a UUID reach set_config.
-  if (!UUID.test(scope.tenantId) || !UUID.test(scope.userId)) throw new Error("Invalid tenant scope");
+  if (!UUID.test(scope.tenantId) || (scope.userId !== null && !UUID.test(scope.userId))) throw new Error("Invalid tenant scope");
 }
 
 /**
@@ -27,7 +28,7 @@ export async function withTenant<T>(
 ): Promise<T> {
   assertScope(scope);
   return prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT set_config('app.current_tenant_id', ${scope.tenantId}, true), set_config('app.current_user_id', ${scope.userId}, true)`;
+    await tx.$executeRaw`SELECT set_config('app.current_tenant_id', ${scope.tenantId}, true), set_config('app.current_user_id', ${scope.userId ?? ""}, true)`;
     return fn(tx);
   }, { timeout: options?.timeoutMs ?? 10_000, maxWait: 5_000 });
 }
@@ -45,7 +46,7 @@ export function tenantScoped(prisma: AppPrismaClient, scope: DbScope) {
       $allModels: {
         async $allOperations({ args, query }) {
           const [, result] = await prisma.$transaction([
-            prisma.$executeRaw`SELECT set_config('app.current_tenant_id', ${scope.tenantId}, true), set_config('app.current_user_id', ${scope.userId}, true)`,
+            prisma.$executeRaw`SELECT set_config('app.current_tenant_id', ${scope.tenantId}, true), set_config('app.current_user_id', ${scope.userId ?? ""}, true)`,
             query(args),
           ]);
           return result;

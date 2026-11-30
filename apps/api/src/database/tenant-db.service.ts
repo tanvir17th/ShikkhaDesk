@@ -22,4 +22,12 @@ export class TenantDb {
     if (!principal?.tenant) throw new AppException("TENANT_REQUIRED", "Select an institution first.");
     return withTenant(this.prisma, { tenantId: principal.tenant.tenantId, userId: principal.userId }, fn, options);
   }
+
+  /**
+   * System actor inside one tenant (no user). ONLY for flows whose tenant was resolved
+   * from a cryptographically verified source — e.g. a signed gateway webhook.
+   */
+  runAsSystem<T>(tenantId: string, fn: (tx: AppTx) => Promise<T>, options?: { timeoutMs?: number }): Promise<T> {
+    return withTenant(this.prisma, { tenantId, userId: null }, fn, options);
+  }
 }

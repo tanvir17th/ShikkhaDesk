@@ -51,6 +51,35 @@ Seeded logins all use `ShikkhaDesk@2026!` (dev only):
 | headmaster@ctg-model.test | Chattogram Model School | TENANT_OWNER |
 | 01911000301 (mobile) | Chattogram Model School | GUARDIAN |
 
+## Phase 5 — fees, financial ledger, reports
+
+Institution → student fees only. ShikkhaDesk's own SaaS billing (`subscriptions`, `saas_invoices`) is a
+separate set of tables that the tenant runtime role can only read; nothing in `finance/` touches it (BR-008).
+
+**Money rules.** Every amount is integer paisa: `BIGINT` in PostgreSQL, `bigint` in TypeScript, a decimal
+*string* in JSON (`"125050"` = ৳1,250.50). User input goes through `parseMoneyToMinor` (accepts `1,250.5`,
+`৳ 300`, Bangla digits) and output through `@shikkhadesk/locale` `money()`. No float ever holds an amount.
+
+| Area | What enforces it |
+| --- | --- |
+| Fee types / structures (FR-061) | Per institution; a structure is per academic year + class (+ optional campus). Invoices copy amounts, so editing a structure never changes issued bills. |
+| Invoices (FR-062) | `INV-YYYY-NNNNNN` from the tenant counter. Bulk runs have a dry-run preview and a `UNIQUE (tenant, student, billing_key)` index (`<structure>:<period>`), so re-running a month never double-bills. Totals, paid amounts and status are **derived by triggers** from items, concessions and allocations; the app cannot write them. |
+| Concessions (FR-063) | Discount / scholarship / waiver with a ≥10-char reason. Approved only by someone else holding `concession.approve` (service check **and** `concession_sod` trigger). Approval raises the line discount through a trigger. |
+| Payments (FR-064/065) | Required `idempotencyKey` (UUID) + SHA-256 request hash (BR-010): same key + same body replays the original; same key + different body → 409; concurrent duplicates resolve to one row. Oldest-due-first allocation (`allocateFifo`) or explicit lines; no silent overpayment at the counter. |
+| Receipts (FR-066) | One per confirmed payment, `RCT-YYYY-NNNNNN`, 12-char verification code, HMAC signature over the printed facts. Public `/verify/<code>` shows masked details and reports `VALID`, `REVERSED` or `TAMPERED`. Printable in light mode, even from dark mode. |
+| Immutability (BR-011) | No `DELETE` grant on financial tables, plus no-delete/no-truncate triggers (even for the owner). Allocations, receipts and reversals are append-only. A payment stops counting only through a `payment_reversals` row plus negative allocations; a **deferred commit-time check** proves every payment nets correctly. |
+| Online gateway (BR-009) | Adapter port `PaymentGateway`; `SandboxGateway` implements a hosted checkout, HMAC-signed webhooks and server-side `verifyTransaction`. The browser redirect never confirms anything. Webhooks are idempotent, and `UNIQUE (tenant, provider, provider_txn_id)` credits a transaction once. |
+| Reports (FR-080–083) | Student ledger (running balance), outstanding dues register, daily collection (net of reversals), exam tabulation. CSV export with BOM and formula-injection guard; print-to-PDF. Every export writes `report.exported` to the audit log with its filters and row count. |
+| Dashboards (FR-079) | KPI blocks appear per permission and are computed inside the caller's scope. A teacher sees attendance for their own sections only. |
+
+Seeded data: fee types, per-class structures, Sep–Nov 2026 tuition and a half-yearly exam fee for every
+active student, ~200 payments with signed receipts, one bounced cheque reversed, and approved or pending
+concessions. Try `accounts@dhaka-ideal.test` (collect, reverse, export) and `admin@dhaka-ideal.test`
+(approve concessions).
+
+Env: `RECEIPT_SIGNING_SECRET`, `GATEWAY_SANDBOX_SECRET` (≥32 chars), `PUBLIC_APP_URL`, `PUBLIC_API_URL`.
+The sandbox checkout is disabled when `NODE_ENV=production`.
+
 ## Phase 4 — attendance, examinations, results
 
 | Rule | Where it is enforced |
@@ -142,3 +171,7 @@ A test fails if any table with `tenant_id` lacks forced RLS.
 - Server-side tenant resolution from subdomain → inline `tenantThemeCss()` in `<head>`.
 - Prisma 7.10's pg adapter logs a harmless `pg` deprecation warning for nested reads inside transactions (upstream).
 - PWA manifest + service worker for the teacher workspace.
+- Real gateway adapters (bKash / Nagad / SSLCommerz) behind `PaymentGateway`; the sandbox keeps its state in memory (single instance).
+- Public receipt verification is rate-limited per caller IP; behind the web relay that is the web server's IP — set `trust proxy` and forward the client IP before production.
+- Guardian/student portal payments (initiation is staff-only until the portals ship).
+- Partial reversals (current reversals are always for the full payment).

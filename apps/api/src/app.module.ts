@@ -17,6 +17,8 @@ import { StaffModule } from "./staff/staff.module.js";
 import { StudentModule } from "./students/students.module.js";
 import { AttendanceModule } from "./attendance/attendance.module.js";
 import { ExaminationModule } from "./exams/exams.module.js";
+import { FinanceModule } from "./finance/finance.module.js";
+import { ReportsModule } from "./reports/reports.module.js";
 
 /**
  * Modular monolith (SRS 11.1). Future domain modules (Student, Attendance, Finance…)
@@ -41,6 +43,8 @@ import { ExaminationModule } from "./exams/exams.module.js";
     StudentModule,
     AttendanceModule,
     ExaminationModule,
+    FinanceModule,
+    ReportsModule,
   ],
   controllers: [HealthController],
   providers: [

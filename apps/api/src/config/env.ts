@@ -19,6 +19,12 @@ const envSchema = z.object({
   S3_SECRET_ACCESS_KEY: z.string().min(1),
   S3_FORCE_PATH_STYLE: z.stringbool().default(false),
   S3_AUTO_CREATE_BUCKET: z.stringbool().default(false),
+  /** HMAC key for receipt tamper-evidence signatures (FR-066). */
+  RECEIPT_SIGNING_SECRET: z.string().min(32),
+  /** Shared secret of the sandbox payment gateway's webhook signatures. */
+  GATEWAY_SANDBOX_SECRET: z.string().min(32),
+  PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
+  PUBLIC_API_URL: z.string().url().default("http://localhost:4000"),
   CORS_ORIGINS: z
     .string()
     .default("http://localhost:3000")
@@ -35,6 +41,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   }
   if (parsed.data.NODE_ENV === "production" && parsed.data.JWT_ACCESS_SECRET.startsWith("change-me")) {
     throw new Error("Refusing to start in production with the example JWT secret");
+  }
+  if (parsed.data.NODE_ENV === "production" && /^change-me/.test(parsed.data.RECEIPT_SIGNING_SECRET)) {
+    throw new Error("Refusing to start in production with the example receipt signing secret");
   }
   return parsed.data;
 }

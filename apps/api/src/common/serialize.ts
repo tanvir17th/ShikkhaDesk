@@ -6,7 +6,7 @@ const isDecimal = (v: unknown): v is Decimalish => typeof v === "object" && v !=
 /** DATE columns we expose as YYYY-MM-DD (timestamps stay full ISO). */
 const DATE_KEYS = new Set([
   "startDate", "endDate", "effectiveFrom", "effectiveTo", "dateOfBirth", "admissionDate",
-  "joinDate", "enrolledOn", "endedOn", "effectiveDate",
+  "joinDate", "enrolledOn", "endedOn", "effectiveDate", "issueDate", "dueDate", "receivedOn", "reversedOn",
 ]);
 
 /** JSON-safe output: Decimal → number, BigInt → string, DATE → YYYY-MM-DD. */

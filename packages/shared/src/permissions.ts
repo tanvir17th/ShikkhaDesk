@@ -56,6 +56,7 @@ export const PERMISSIONS = {
   "invoice.manage": "Generate and adjust invoices",
   "payment.record": "Record payments",
   "payment.reverse": "Reverse or refund confirmed payments (BR-011)",
+  "concession.approve": "Approve or reject discounts, scholarships and waivers (FR-063)",
   "communication.send": "Publish announcements",
   "report.read": "View reports",
   "report.export": "Export reports (audited, FR-082)",
@@ -89,7 +90,8 @@ export const TENANT_ROLE_PERMISSIONS: Record<TenantRoleKey, readonly Permission[
   ],
   TEACHER: ["dashboard.read", "institution.read", "campus.read", "student.read", "academic.read", "timetable.read", "attendance.read", "attendance.record", "exam.read", "marks.enter"],
   ACCOUNTANT: [
-    "dashboard.read", "institution.read", "campus.read", "student.read", "finance.read", "fee.manage", "invoice.manage",
+    // academic.read: fee structures are per academic year and class.
+    "dashboard.read", "institution.read", "campus.read", "academic.read", "student.read", "finance.read", "fee.manage", "invoice.manage",
     "payment.record", "payment.reverse", "report.read", "report.export",
   ],
   ADMISSION_OFFICER: ["dashboard.read", "institution.read", "campus.read", "student.read", "student.manage", "admission.read", "admission.manage"],

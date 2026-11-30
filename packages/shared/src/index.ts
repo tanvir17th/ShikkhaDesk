@@ -11,3 +11,5 @@ export * from "./schemas/student.ts";
 export * from "./schemas/files.ts";
 export * from "./schemas/attendance.ts";
 export * from "./schemas/exams.ts";
+export * from "./schemas/money.ts";
+export * from "./schemas/finance.ts";

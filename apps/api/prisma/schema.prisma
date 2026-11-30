@@ -156,6 +156,17 @@ model Tenant {
   marks                 Mark[]
   results               Result[]
   resultRevisions       ResultRevision[]
+  // Phase 5 — institution → student fees (separate from SaaS billing, BR-008)
+  feeTypes              FeeType[]
+  feeStructures         FeeStructure[]
+  feeStructureItems     FeeStructureItem[]
+  invoices              Invoice[]
+  invoiceItems          InvoiceItem[]
+  concessions           Concession[]
+  payments              Payment[]
+  paymentAllocations    PaymentAllocation[]
+  receipts              Receipt[]
+  paymentReversals      PaymentReversal[]
 
   @@map("tenants")
 }
@@ -329,6 +340,10 @@ model Institution {
   gradingScales   GradingScale[]
   students        Student[]
   exams           Exam[]
+  feeTypes        FeeType[]
+  feeStructures   FeeStructure[]
+  invoices        Invoice[]
+  payments        Payment[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -352,6 +367,7 @@ model Campus {
   sections        Section[]
   employees       Employee[]
   attendance      AttendanceSession[]
+  feeStructures   FeeStructure[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -706,14 +722,16 @@ model AcademicYear {
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  institution Institution         @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
-  terms       Term[]
-  enrollments Enrollment[]
-  assignments TeacherAssignment[]
-  importJobs  ImportJob[]
-  attendance  AttendanceSession[]
-  exams       Exam[]
+  tenant        Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  institution   Institution         @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
+  terms         Term[]
+  enrollments   Enrollment[]
+  assignments   TeacherAssignment[]
+  importJobs    ImportJob[]
+  attendance    AttendanceSession[]
+  exams         Exam[]
+  feeStructures FeeStructure[]
+  invoices      Invoice[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, institutionId, name])
@@ -756,12 +774,13 @@ model SchoolClass {
   createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  tenant      Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  institution Institution    @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
-  sections    Section[]
-  subjects    ClassSubject[]
-  enrollments Enrollment[]
-  examClasses ExamClass[]
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  institution   Institution    @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
+  sections      Section[]
+  subjects      ClassSubject[]
+  enrollments   Enrollment[]
+  examClasses   ExamClass[]
+  feeStructures FeeStructure[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, institutionId, code])
@@ -1011,6 +1030,8 @@ model Student {
   marks             Mark[]
   results           Result[]
   resultRevisions   ResultRevision[]
+  invoices          Invoice[]
+  payments          Payment[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, studentNo])
@@ -1125,6 +1146,7 @@ model Enrollment {
   attendance   AttendanceRecord[]
   marks        Mark[]
   results      Result[]
+  invoices     Invoice[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, studentId, academicYearId])
@@ -1431,4 +1453,331 @@ model ResultRevision {
   @@unique([tenantId, id])
   @@unique([tenantId, resultId, revision])
   @@map("result_revisions")
+}
+
+// ════════════════════════════════════════════════════════════════════════════════
+// Phase 5 — fees & student financial ledger (SRS 5.10, BR-008 – BR-012)
+// Money = BIGINT minor units (paisa). Never floats. Never deleted (BR-011).
+// Completely separate from SaaS billing (subscriptions / saas_invoices).
+// ════════════════════════════════════════════════════════════════════════════════
+
+enum FeeCategory {
+  TUITION
+  ADMISSION
+  EXAM
+  LAB
+  TRANSPORT
+  LIBRARY
+  SESSION
+  OTHER
+}
+
+enum FeeFrequency {
+  ONE_TIME
+  MONTHLY
+  TERM
+  YEARLY
+}
+
+enum InvoiceStatus {
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  VOID
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  MOBILE_BANKING
+  ONLINE_GATEWAY
+  CHEQUE
+}
+
+enum PaymentStatus {
+  PENDING
+  CONFIRMED
+  FAILED
+  REVERSED
+}
+
+enum ConcessionType {
+  DISCOUNT
+  SCHOLARSHIP
+  WAIVER
+}
+
+enum ConcessionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ReversalType {
+  REVERSAL
+  REFUND
+}
+
+/// FR-061
+model FeeType {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  tenantId      String       @map("tenant_id") @db.Uuid
+  institutionId String       @map("institution_id") @db.Uuid
+  code          String       @db.VarChar(32)
+  name          String       @db.VarChar(80)
+  nameBn        String?      @map("name_bn") @db.VarChar(80)
+  category      FeeCategory
+  frequency     FeeFrequency
+  isActive      Boolean      @default(true) @map("is_active")
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant         Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  institution    Institution        @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
+  structureItems FeeStructureItem[]
+  invoiceItems   InvoiceItem[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, institutionId, code])
+  @@map("fee_types")
+}
+
+/// FR-061: scoped by academic year, class and (optionally) campus.
+model FeeStructure {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  institutionId  String   @map("institution_id") @db.Uuid
+  academicYearId String   @map("academic_year_id") @db.Uuid
+  classId        String   @map("class_id") @db.Uuid
+  campusId       String?  @map("campus_id") @db.Uuid
+  name           String   @db.VarChar(120)
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant       Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  institution  Institution        @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
+  academicYear AcademicYear       @relation(fields: [tenantId, academicYearId], references: [tenantId, id], onDelete: Restrict)
+  class        SchoolClass        @relation(fields: [tenantId, classId], references: [tenantId, id], onDelete: Restrict)
+  campus       Campus?            @relation(fields: [tenantId, campusId], references: [tenantId, id], onDelete: Restrict)
+  items        FeeStructureItem[]
+
+  @@unique([tenantId, id])
+  @@map("fee_structures")
+}
+
+model FeeStructureItem {
+  id             String @id @default(uuid(7)) @db.Uuid
+  tenantId       String @map("tenant_id") @db.Uuid
+  feeStructureId String @map("fee_structure_id") @db.Uuid
+  feeTypeId      String @map("fee_type_id") @db.Uuid
+  label          String @db.VarChar(80)
+  amountMinor    BigInt @map("amount_minor")
+  sortOrder      Int    @default(0) @map("sort_order")
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  feeStructure FeeStructure @relation(fields: [tenantId, feeStructureId], references: [tenantId, id], onDelete: Cascade)
+  feeType      FeeType      @relation(fields: [tenantId, feeTypeId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@map("fee_structure_items")
+}
+
+/// FR-062. paid/discount totals are maintained by triggers from allocations and concessions.
+model Invoice {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  tenantId       String        @map("tenant_id") @db.Uuid
+  institutionId  String        @map("institution_id") @db.Uuid
+  academicYearId String        @map("academic_year_id") @db.Uuid
+  studentId      String        @map("student_id") @db.Uuid
+  enrollmentId   String?       @map("enrollment_id") @db.Uuid
+  number         String        @db.VarChar(24)
+  /// "<structureId>:<period>" for bulk runs — UNIQUE per student: re-running never double-bills.
+  billingKey     String?       @map("billing_key") @db.VarChar(80)
+  status         InvoiceStatus @default(ISSUED)
+  issueDate      DateTime      @map("issue_date") @db.Date
+  dueDate        DateTime      @map("due_date") @db.Date
+  subtotalMinor  BigInt        @default(0) @map("subtotal_minor")
+  discountMinor  BigInt        @default(0) @map("discount_minor")
+  paidMinor      BigInt        @default(0) @map("paid_minor")
+  note           String?       @db.VarChar(300)
+  voidReason     String?       @map("void_reason") @db.VarChar(500)
+  voidedAt       DateTime?     @map("voided_at") @db.Timestamptz(3)
+  voidedById     String?       @map("voided_by_id") @db.Uuid
+  createdById    String        @map("created_by_id") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant          Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  institution     Institution         @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
+  academicYear    AcademicYear        @relation(fields: [tenantId, academicYearId], references: [tenantId, id], onDelete: Restrict)
+  student         Student             @relation(fields: [tenantId, studentId], references: [tenantId, id], onDelete: Restrict)
+  enrollment      Enrollment?         @relation(fields: [tenantId, enrollmentId], references: [tenantId, id], onDelete: Restrict)
+  items           InvoiceItem[]
+  allocations     PaymentAllocation[]
+  gatewayPayments Payment[]           @relation("PaymentTargetInvoice")
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@index([tenantId, studentId])
+  @@index([tenantId, status, dueDate])
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  invoiceId     String   @map("invoice_id") @db.Uuid
+  feeTypeId     String   @map("fee_type_id") @db.Uuid
+  description   String   @db.VarChar(120)
+  amountMinor   BigInt   @map("amount_minor")
+  discountMinor BigInt   @default(0) @map("discount_minor")
+  paidMinor     BigInt   @default(0) @map("paid_minor")
+  sortOrder     Int      @default(0) @map("sort_order")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  invoice     Invoice             @relation(fields: [tenantId, invoiceId], references: [tenantId, id], onDelete: Restrict)
+  feeType     FeeType             @relation(fields: [tenantId, feeTypeId], references: [tenantId, id], onDelete: Restrict)
+  concessions Concession[]
+  allocations PaymentAllocation[]
+
+  @@unique([tenantId, id])
+  /// Lets allocations reference (tenant, invoice, item) so the item can't belong to another invoice.
+  @@unique([tenantId, invoiceId, id])
+  @@map("invoice_items")
+}
+
+/// FR-063 — reason required; approved by someone other than the requester (trigger).
+model Concession {
+  id            String           @id @default(uuid(7)) @db.Uuid
+  tenantId      String           @map("tenant_id") @db.Uuid
+  invoiceItemId String           @map("invoice_item_id") @db.Uuid
+  type          ConcessionType
+  amountMinor   BigInt           @map("amount_minor")
+  reason        String           @db.VarChar(500)
+  status        ConcessionStatus @default(PENDING)
+  requestedById String           @map("requested_by_id") @db.Uuid
+  requestedAt   DateTime         @default(now()) @map("requested_at") @db.Timestamptz(3)
+  decidedById   String?          @map("decided_by_id") @db.Uuid
+  decidedAt     DateTime?        @map("decided_at") @db.Timestamptz(3)
+  decisionNote  String?          @map("decision_note") @db.VarChar(500)
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  invoiceItem InvoiceItem @relation(fields: [tenantId, invoiceItemId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status])
+  @@map("concessions")
+}
+
+/// FR-064. UNIQUE idempotency key (BR-010) and UNIQUE provider transaction id.
+model Payment {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  tenantId        String        @map("tenant_id") @db.Uuid
+  institutionId   String        @map("institution_id") @db.Uuid
+  studentId       String        @map("student_id") @db.Uuid
+  number          String        @db.VarChar(24)
+  method          PaymentMethod
+  status          PaymentStatus @default(PENDING)
+  amountMinor     BigInt        @map("amount_minor")
+  currency        String        @default("BDT") @db.Char(3)
+  receivedOn      DateTime      @map("received_on") @db.Date
+  reference       String?       @db.VarChar(80)
+  provider        String?       @db.VarChar(30)
+  providerTxnId   String?       @map("provider_txn_id") @db.VarChar(80)
+  idempotencyKey  String        @map("idempotency_key") @db.Uuid
+  requestHash     String        @map("request_hash") @db.Char(64)
+  /// Gateway payments: the invoice the payer chose (allocated first on confirmation).
+  targetInvoiceId String?       @map("target_invoice_id") @db.Uuid
+  payerName       String?       @map("payer_name") @db.VarChar(120)
+  note            String?       @db.VarChar(300)
+  recordedById    String?       @map("recorded_by_id") @db.Uuid
+  confirmedAt     DateTime?     @map("confirmed_at") @db.Timestamptz(3)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant        Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  institution   Institution         @relation(fields: [tenantId, institutionId], references: [tenantId, id], onDelete: Restrict)
+  student       Student             @relation(fields: [tenantId, studentId], references: [tenantId, id], onDelete: Restrict)
+  targetInvoice Invoice?            @relation("PaymentTargetInvoice", fields: [tenantId, targetInvoiceId], references: [tenantId, id], onDelete: Restrict)
+  allocations   PaymentAllocation[]
+  receipt       Receipt?
+  reversals     PaymentReversal[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, receivedOn])
+  @@index([tenantId, studentId])
+  @@map("payments")
+}
+
+/// FR-065. Positive rows allocate; negative rows (linked to a reversal) undo. Never updated or deleted.
+model PaymentAllocation {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  paymentId     String   @map("payment_id") @db.Uuid
+  invoiceId     String   @map("invoice_id") @db.Uuid
+  invoiceItemId String   @map("invoice_item_id") @db.Uuid
+  amountMinor   BigInt   @map("amount_minor")
+  reversalId    String?  @map("reversal_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  payment     Payment          @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict)
+  invoice     Invoice          @relation(fields: [tenantId, invoiceId], references: [tenantId, id], onDelete: Restrict)
+  invoiceItem InvoiceItem      @relation(fields: [tenantId, invoiceId, invoiceItemId], references: [tenantId, invoiceId, id], onDelete: Restrict)
+  reversal    PaymentReversal? @relation(fields: [tenantId, reversalId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, paymentId])
+  @@index([tenantId, invoiceItemId])
+  @@map("payment_allocations")
+}
+
+/// FR-066 — one receipt per confirmed payment, publicly verifiable by code.
+model Receipt {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  paymentId        String   @map("payment_id") @db.Uuid
+  number           String   @db.VarChar(24)
+  /// Short random code printed on the receipt; globally unique for the public verify page.
+  verificationCode String   @unique @map("verification_code") @db.VarChar(16)
+  /// HMAC(tenant|number|amount|date) with a server secret — tamper evidence.
+  signature        String   @db.Char(64)
+  issuedAt         DateTime @default(now()) @map("issued_at") @db.Timestamptz(3)
+  issuedById       String?  @map("issued_by_id") @db.Uuid
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  payment Payment @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, paymentId])
+  @@unique([tenantId, number])
+  @@map("receipts")
+}
+
+/// FR-067 / BR-011 — the ONLY way a confirmed payment stops counting.
+model PaymentReversal {
+  id              String       @id @default(uuid(7)) @db.Uuid
+  tenantId        String       @map("tenant_id") @db.Uuid
+  paymentId       String       @map("payment_id") @db.Uuid
+  type            ReversalType
+  amountMinor     BigInt       @map("amount_minor")
+  reason          String       @db.VarChar(500)
+  refundReference String?      @map("refund_reference") @db.VarChar(80)
+  idempotencyKey  String       @map("idempotency_key") @db.Uuid
+  reversedById    String       @map("reversed_by_id") @db.Uuid
+  reversedOn      DateTime     @map("reversed_on") @db.Date
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  payment     Payment             @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict)
+  allocations PaymentAllocation[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, idempotencyKey])
+  @@unique([tenantId, paymentId])
+  @@map("payment_reversals")
 }
