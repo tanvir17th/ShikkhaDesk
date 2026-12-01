@@ -36,6 +36,7 @@ export const PERMISSIONS = {
   // ── Academic & operational modules (enforced as modules land) ──────────────
   "student.read": "View student records",
   "student.manage": "Create and update student records",
+  "student.password_reset": "Reset a student's portal password (FR-002)",
   "admission.read": "View admission enquiries and applications",
   "admission.manage": "Review and decide admissions",
   "staff.read": "View staff records",
@@ -80,7 +81,7 @@ export const TENANT_ROLE_PERMISSIONS: Record<TenantRoleKey, readonly Permission[
   INSTITUTION_ADMIN: without(TENANT_PERMISSIONS, "tenant.settings.manage", "role.manage"),
   CAMPUS_ADMIN: [
     "dashboard.read", "member.read", "role.read", "institution.read", "campus.read",
-    "student.read", "student.manage", "admission.read", "admission.manage", "staff.read",
+    "student.read", "student.manage", "student.password_reset", "admission.read", "admission.manage", "staff.read",
     "academic.read", "timetable.read", "timetable.manage", "attendance.read", "attendance.correct",
     "exam.read", "finance.read", "communication.send", "report.read",
   ],

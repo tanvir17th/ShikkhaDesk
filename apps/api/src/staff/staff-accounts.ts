@@ -73,15 +73,6 @@ export class StaffAccountsService {
       : { roleKey, scopeType: "INSTITUTION" as const, institutionId: e.campus.institutionId };
   }
 
-  /** A password may be set by this school's admin only for a login no one else depends on. */
-  private async passwordBlock(userId: string, tenantId: string): Promise<string | null> {
-    const u = await this.control.user.findUniqueOrThrow({
-      where: { id: userId },
-      select: { memberships: { where: { tenantId: { not: tenantId } }, select: { id: true }, take: 1 }, platformRoles: { where: { revokedAt: null }, select: { id: true }, take: 1 } },
-    });
-    return u.memberships.length || u.platformRoles.length ? "This login is also used outside your school, so only its owner can change the password." : null;
-  }
-
   async account(p: Principal, employeeId: string) {
     return this.db.run(async (tx) => {
       const e = await this.load(tx, p, employeeId, "staff.read");
@@ -100,7 +91,7 @@ export class StaffAccountsService {
       const u = await tx.user.findUnique({ where: { id: e.userId }, select: { email: true, phone: true, status: true, lastLoginAt: true } });
       const blocked = this.outranked(p, m, e.userId);
       const flags = await this.control.user.findUnique({ where: { id: e.userId }, select: { mustChangePassword: true } });
-      const passwordBlocked = blocked ?? (await this.passwordBlock(e.userId, e.tenantId));
+      const passwordBlocked = blocked ?? (await this.members.passwordBlock(e.userId, e.tenantId));
       return {
         linked: true as const,
         login: { email: u?.email ?? null, phone: u?.phone ?? null, employeeLogin: `${e.employeeNo}@${e.tenant.slug}`, lastLoginAt: u?.lastLoginAt?.toISOString() ?? null, mustChangePassword: !!flags?.mustChangePassword },
@@ -160,17 +151,7 @@ export class StaffAccountsService {
       return { e, userId: e.userId };
     });
     const passwordHash = await this.passwords.hash(input.password);
-    await this.control.$transaction(
-      async (tx) => {
-        // Re-checked inside the transaction: the person may have joined another school meanwhile.
-        const blocked = await this.passwordBlock(userId, e.tenantId);
-        if (blocked) throw new AppException("FORBIDDEN", blocked);
-        await tx.user.updateMany({ where: { id: userId }, data: { passwordHash, mustChangePassword: input.mustChangePassword, passwordChangedAt: new Date(), failedLoginCount: 0, lockedUntil: null } });
-        await tx.membership.updateMany({ where: { tenantId: e.tenantId, userId, status: "INVITED" }, data: { status: "ACTIVE", activatedAt: new Date() } });
-        await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: "admin_password_reset" } });
-        await this.audit.control({ tenantId: e.tenantId, actorUserId: p.userId, action: "staff.password_reset", targetType: "employee", targetId: e.id, metadata: { mustChangePassword: input.mustChangePassword } }, tx);
-      },
-    );
+    await this.members.setPassword({ userId, tenantId: e.tenantId, actorUserId: p.userId, passwordHash, mustChangePassword: input.mustChangePassword, action: "staff.password_reset", targetType: "employee", targetId: e.id });
     return { ok: true };
   }
 

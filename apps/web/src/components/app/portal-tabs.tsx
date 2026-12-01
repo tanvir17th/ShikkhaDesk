@@ -9,7 +9,7 @@ import { APP_NAV } from "./nav";
 export function PortalTabs() {
   const t = useTranslations();
   const pathname = usePathname();
-  const items = APP_NAV.find((g) => g.key === "group.portal")!.items.filter((i) => i.key !== "nav.portalNotices");
+  const items = APP_NAV.find((g) => g.key === "group.portal")!.items.filter((i) => i.key !== "nav.portalNotices" && i.key !== "nav.portalAccount");
   return (
     <nav aria-label="Portal" className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 backdrop-blur lg:hidden print:hidden">
       <ul className="mx-auto grid max-w-lg grid-cols-5">

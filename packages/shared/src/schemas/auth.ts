@@ -33,6 +33,20 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
+// ── Students: Student ID + password, never an e-mail or mobile (FR-001, FR-025) ──
+export const studentIdSchema = z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{3,24}$/, "Enter your Student ID, e.g. STU-2026-00001");
+/** Tenant slug. Needed only when the same Student ID exists at more than one school. */
+const schoolCode = z.preprocess((v) => (typeof v === "string" && !v.trim() ? undefined : v), z.string().trim().toLowerCase().regex(/^[a-z0-9-]{3,63}$/, "Enter the school code, e.g. dhaka-ideal").optional());
+export const studentLoginSchema = z.object({ studentId: studentIdSchema, school: schoolCode, password: z.string().min(1).max(128) });
+export type StudentLoginInput = z.infer<typeof studentLoginSchema>;
+export const studentIdentity = { fullName: z.string().trim().min(2, "Enter your full name").max(120), studentId: studentIdSchema, password: passwordSchema };
+export const studentActivateSchema = z.object({ ...studentIdentity, school: schoolCode });
+export type StudentActivateInput = z.infer<typeof studentActivateSchema>;
+export const studentPasswordResetSchema = z.object({ password: passwordSchema, mustChangePasswordOnNextLogin: z.boolean().default(true) });
+
+/** Comparison form of a person's name: trimmed, case-insensitive, single spaces, one Unicode form. */
+export const normalizeName = (v: string) => v.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+
 export const switchTenantSchema = z.object({ tenantId: z.uuid() });
 export type SwitchTenantInput = z.infer<typeof switchTenantSchema>;
 

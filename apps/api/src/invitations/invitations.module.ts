@@ -1,12 +1,13 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Module, Param, Post } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
-import { acceptInvitationSchema, createInvitationSchema, invitationTokenSchema, type AcceptInvitationInput } from "@shikkhadesk/shared";
+import { acceptInvitationSchema, studentActivateSchema, type StudentActivateInput, createInvitationSchema, invitationTokenSchema, type AcceptInvitationInput } from "@shikkhadesk/shared";
 import { z } from "zod";
 import { CurrentPrincipal, Public, RequirePermissions } from "../authz/decorators.js";
 import type { Principal } from "../authz/principal.js";
 import { CommunicationModule } from "../communication/communication.module.js";
 import { IdentityModule } from "../identity/identity.module.js";
+import { StudentAccountsController, StudentAccountsService } from "./student-accounts.js";
 import { InvitationsService } from "./invitations.service.js";
 
 const id = z.uuid();
@@ -45,6 +46,21 @@ export class InvitationsController {
   }
 }
 
+/** Public: a registered student opens their own login with Full Name + Student ID. */
+@ApiTags("public")
+@Controller({ path: "public/students", version: "1" })
+export class PublicStudentActivationController {
+  constructor(private readonly invitations: InvitationsService) {}
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post("activate")
+  @HttpCode(HttpStatus.OK)
+  activate(@Body({ schema: studentActivateSchema }) body: StudentActivateInput) {
+    return this.invitations.activateStudent(body);
+  }
+}
+
 /** Public onboarding (`/accept-invite`): rate-limited; the token is the only credential. */
 @ApiTags("public")
 @Controller({ path: "public/invitations", version: "1" })
@@ -67,5 +83,5 @@ export class PublicInvitationsController {
   }
 }
 
-@Module({ imports: [IdentityModule, CommunicationModule], controllers: [InvitationsController, PublicInvitationsController], providers: [InvitationsService], exports: [InvitationsService] })
+@Module({ imports: [IdentityModule, CommunicationModule], controllers: [InvitationsController, PublicInvitationsController, PublicStudentActivationController, StudentAccountsController], providers: [InvitationsService, StudentAccountsService], exports: [InvitationsService] })
 export class InvitationsModule {}

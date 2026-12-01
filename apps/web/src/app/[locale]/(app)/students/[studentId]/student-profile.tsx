@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PortalAccess } from "./portal-access";
+import { StudentLoginCard } from "./student-login-card";
 import { Textarea } from "@/components/ui/textarea";
 import { Link } from "@/i18n/navigation";
 import { api, qs } from "@/lib/client/api";
@@ -134,7 +135,8 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
               </ol>
             </Section>
           </TabsContent>
-          <TabsContent value="portal" className="mt-4">
+          <TabsContent value="portal" className="mt-4 space-y-4">
+            <StudentLoginCard studentId={s.id} name={s.fullName} />
             <PortalAccess studentId={s.id} canManage={s.canManage} />
           </TabsContent>
           <TabsContent value="results" className="mt-4">

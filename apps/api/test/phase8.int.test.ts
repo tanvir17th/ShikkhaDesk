@@ -123,25 +123,24 @@ describe("portal invitations (FR-003, FR-029, FR-030)", () => {
 
     const preview = await api(app).get(`${P}/invitations/${token}`).expect(200);
     expect(preview.body).toMatchObject({ status: "VALID", kind: "STUDENT", school: "Dhaka Ideal College" });
-    const full = (await db.student.findUniqueOrThrow({ where: { id: studentId } })).fullName;
-    expect(preview.body.name).not.toBe(full); // masked: "First L."
+    const s = await db.student.findUniqueOrThrow({ where: { id: studentId } });
+    expect(preview.body.name).toBe(""); // the name is part of the proof, so it is never hinted at
 
     // A newer invitation for the same record kills the old link.
     const again = await api(app).post(`${T}/students/${studentId}/invitations`).set(bearer(owner)).send({}).expect(201);
     expect((await api(app).get(`${P}/invitations/${token}`).expect(200)).body.status).toBe("REVOKED");
-    await api(app).post(`${P}/invitations/${token}/accept`).send({ mode: "register", fullName: "New Student", identifier: "01799000111", password: "a-long-password-1" }).expect(409);
+    await api(app).post(`${P}/invitations/${token}/accept`).send({ mode: "student", fullName: s.fullName, studentId: s.studentNo, password: "a-long-password-1" }).expect(409);
 
     // Registering through the live link: one success under concurrency, then the link is dead.
     const t2 = again.body.code as string;
-    const phone = `0179${String(Date.now()).slice(-7)}`;
-    const results = await Promise.all([1, 2, 3].map(() => api(app).post(`${P}/invitations/${t2}/accept`).send({ mode: "register", fullName: "Portal Student", identifier: phone, password: "a-long-password-1" })));
+    const results = await Promise.all([1, 2, 3].map(() => api(app).post(`${P}/invitations/${t2}/accept`).send({ mode: "student", fullName: s.fullName, studentId: s.studentNo, password: "a-long-password-1" })));
     expect(results.filter((r) => r.status === 200)).toHaveLength(1);
     const ok = results.find((r) => r.status === 200)!;
     expect(ok.body).toMatchObject({ activeTenantId: fx.a.id, accessToken: expect.any(String) });
     const me = await api(app).get(`${T}/portal/me`).set(bearer(ok.body.accessToken)).expect(200);
     expect(me.body.children.map((c: { id: string }) => c.id)).toEqual([studentId]);
     expect((await db.student.findUniqueOrThrow({ where: { id: studentId } })).userId).toBe(ok.body.user.id);
-    await api(app).post(`${P}/invitations/${t2}/accept`).send({ mode: "signin", identifier: phone, password: "a-long-password-1" }).expect(409);
+    await api(app).post(`${P}/invitations/${t2}/accept`).send({ mode: "student", fullName: s.fullName, studentId: s.studentNo, password: "a-long-password-1" }).expect(409);
     expect(await db.auditLog.count({ where: { action: "portal.invitation_accepted", targetId: studentId } })).toBe(1);
     // The new login is a STUDENT in this tenant only — no staff screens.
     await api(app).get(`${T}/finance/payments`).set(bearer(ok.body.accessToken)).expect(403);

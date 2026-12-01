@@ -121,7 +121,9 @@ describe("SRS §14.2 mandatory acceptance scenarios", () => {
     await api(app).get(`${T}/students/${stranger.id}`).set(bearer(token)).expect(403);
     await api(app).get(`${T}/finance/payments/${stranger.payments[0]!.id}`).set(bearer(token)).expect(403);
     // Another tenant's guardian can't reach this tenant's children either.
-    const gB = await db.guardian.findFirstOrThrow({ where: { tenantId: fx.b.id, userId: { not: null } } });
+    // Phase 8 may have linked a guardian to a staff login that signs in differently: take one that uses its own phone.
+    const phones = (await db.user.findMany({ where: { phone: { not: null } }, select: { phone: true } })).map((u) => u.phone!);
+    const gB = await db.guardian.findFirstOrThrow({ where: { tenantId: fx.b.id, userId: { not: null }, phone: { in: phones } } });
     const tokenB = (await login(app, gB.phone)).accessToken;
     await api(app).get(`${T}/portal/students/${[...mine][0]}/overview`).set(bearer(tokenB)).expect(404);
   });

@@ -6,6 +6,7 @@ import { Loader2, ShieldCheck } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { acceptInvitationSchema } from "@shikkhadesk/shared";
 import { LogoMark, Wordmark } from "@/components/brand/logo";
+import { StudentActivateForm } from "@/components/app/student-forms";
 import { Field } from "@/components/app/page";
 import { LangToggle, ThemeSwitcher } from "@/components/shell/controls";
 import { Button } from "@/components/ui/button";
@@ -62,12 +63,29 @@ export function AcceptInvite() {
               <h1 className="text-xl font-semibold">{t(`dead.${preview.status}`)}</h1>
               <p className="text-sm text-muted-foreground">{t("askSchool", { school: preview.school })}</p>
             </div>
+          ) : preview.kind === "STUDENT" ? (
+            <AcceptStudent school={preview.school} token={token} />
           ) : (
             <Accept preview={preview} token={token} lang={lang} />
           )}
         </div>
       </main>
     </div>
+  );
+}
+
+/** Students prove who they are with Full Name + Student ID; no e-mail or mobile. */
+function AcceptStudent({ school, token }: { school: string; token: string }) {
+  const t = useTranslations("studentLogin");
+  return (
+    <>
+      <div className="space-y-1">
+        <p className="flex items-center gap-1.5 text-xs font-medium text-success"><ShieldCheck className="size-4" /> {school}</p>
+        <h1 className="text-xl font-semibold">{t("activateTitle")}</h1>
+        <p className="text-sm text-muted-foreground">{t("activateHint")}</p>
+      </div>
+      <StudentActivateForm token={token} />
+    </>
   );
 }
 
@@ -112,7 +130,7 @@ function Accept({ preview, token, lang }: { preview: Preview; token: string; lan
     <>
       <div className="space-y-1">
         <p className="flex items-center gap-1.5 text-xs font-medium text-success"><ShieldCheck className="size-4" /> {preview.school}</p>
-        <h1 className="text-xl font-semibold">{t(preview.kind === "STUDENT" ? "welcomeStudent" : "welcomeGuardian", { name: preview.name })}</h1>
+        <h1 className="text-xl font-semibold">{t("welcomeGuardian", { name: preview.name })}</h1>
         <p className="text-sm text-muted-foreground">
           {preview.kind === "GUARDIAN" && preview.children.length > 0 ? t("forChildren", { children: preview.children.join(", ") }) : t(preview.kind === "EMPLOYEE" ? "introStaff" : "intro")}
         </p>

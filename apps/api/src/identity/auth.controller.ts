@@ -7,6 +7,8 @@ import {
   passwordResetConfirmSchema,
   passwordResetRequestSchema,
   refreshSchema,
+  studentLoginSchema,
+  type StudentLoginInput,
   switchTenantSchema,
   type LoginInput,
   type RefreshInput,
@@ -33,6 +35,15 @@ export class AuthController {
   @ApiOperation({ summary: "Sign in with email or mobile number (FR-001)" })
   login(@Body({ schema: loginSchema }) body: LoginInput) {
     return this.auth.login(body);
+  }
+
+  @Public()
+  @Throttle(AUTH_LIMIT)
+  @Post("student-login")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Students: sign in with Student ID + password (FR-001)" })
+  studentLogin(@Body({ schema: studentLoginSchema }) body: StudentLoginInput) {
+    return this.auth.studentLogin(body);
   }
 
   @Public()
@@ -96,7 +107,7 @@ export class AuthController {
   @Post("change-password")
   @HttpCode(HttpStatus.NO_CONTENT)
   async changePassword(@CurrentPrincipal() p: Principal, @Body({ schema: changePasswordSchema }) body: z.infer<typeof changePasswordSchema>) {
-    await this.auth.changePassword(p.userId, p.sessionId, body.currentPassword, body.newPassword);
+    await this.auth.changePassword(p.userId, p.sessionId, p.tenant?.tenantId ?? null, body.currentPassword, body.newPassword);
   }
 
   @Public()

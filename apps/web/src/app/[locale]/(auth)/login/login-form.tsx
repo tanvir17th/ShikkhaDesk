@@ -7,12 +7,16 @@ import { useTranslations } from "next-intl";
 import { loginSchema, type SessionResponse } from "@shikkhadesk/shared";
 import { LogoMark, Wordmark } from "@/components/brand/logo";
 import { homeFor } from "@/components/app/nav";
+import { StudentLoginForm } from "@/components/app/student-forms";
 import { Field } from "@/components/app/page";
 import { LangToggle, ThemeSwitcher } from "@/components/shell/controls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useRouter } from "@/i18n/navigation";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useZodForm } from "@/lib/client/form";
+
+type Session = Omit<SessionResponse, "accessToken" | "refreshToken">;
 
 /** FR-001: sign in with email or BD mobile number. Errors never reveal account existence. */
 export function LoginForm() {
@@ -22,6 +26,7 @@ export function LoginForm() {
   const form = useZodForm(loginSchema, { identifier: "", password: "" });
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [as, setAs] = useState(params.get("as") === "student" ? "student" : "staff");
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,7 +42,12 @@ export function LoginForm() {
         form.applyServerError(body);
         return;
       }
-      const s = body as Omit<SessionResponse, "accessToken" | "refreshToken">;
+      await enter(body as Session);
+    } finally {
+      setPending(false);
+    }
+  };
+  const enter = async (s: Session) => {
       const me = await fetch("/api/bff/auth/me").then((r) => r.json());
       if (me.mustChangePassword) return router.replace("/change-password");
       const next = params.get("next");
@@ -45,9 +55,6 @@ export function LoginForm() {
       if (!s.activeTenantId) return router.replace(s.platformRoles.length && !s.memberships.length ? "/platform" : "/select-tenant");
       if (next && /^\/(bn|en)\//.test(next)) return window.location.assign(next);
       router.replace(homeFor(new Set(me.permissions)));
-    } finally {
-      setPending(false);
-    }
   };
 
   return (
@@ -69,14 +76,22 @@ export function LoginForm() {
           <ThemeSwitcher />
         </div>
         <div className="flex flex-1 items-center justify-center p-6">
-          <form onSubmit={onSubmit} noValidate className="w-full max-w-sm space-y-5">
+          <div className="w-full max-w-sm space-y-5">
             <div className="space-y-1">
               <div className="mb-4 flex items-center gap-2 lg:hidden">
                 <LogoMark className="size-8" /> <Wordmark />
               </div>
               <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
-              <p className="prose-text text-sm text-muted-foreground">{t("subtitle")}</p>
+              <p className="prose-text text-sm text-muted-foreground">{t(as === "student" ? "subtitleStudent" : "subtitle")}</p>
             </div>
+            <Tabs value={as} onValueChange={setAs}>
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="staff">{t("tabStaff")}</TabsTrigger>
+                <TabsTrigger value="student">{t("tabStudent")}</TabsTrigger>
+              </TabsList>
+              <TabsContent value="student" className="mt-4"><StudentLoginForm onSignedIn={enter} /></TabsContent>
+              <TabsContent value="staff" className="mt-4">
+            <form onSubmit={onSubmit} noValidate className="space-y-5">
             {error && (
               <p role="alert" className="rounded-lg bg-destructive-subtle px-3 py-2 text-sm text-destructive-subtle-foreground">
                 {error}
@@ -110,7 +125,12 @@ export function LoginForm() {
               {pending && <Loader2 className="animate-spin" />}
               {pending ? t("signingIn") : t("signIn")}
             </Button>
-          </form>
+            </form>
+              </TabsContent>
+            </Tabs>
+            <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">{t(as === "student" ? "forgotStudent" : "forgotStaff")}</p>
+            {as === "staff" && <p className="text-center text-sm text-muted-foreground">{t("newStudent")} <Link href="/activate" className="font-medium text-primary underline-offset-4 hover:underline">{t("activateStudent")}</Link></p>}
+          </div>
         </div>
       </div>
     </div>

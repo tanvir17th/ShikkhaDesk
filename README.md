@@ -55,6 +55,12 @@ Seeded logins all use `ShikkhaDesk@2026!` (dev only):
 | headmaster@ctg-model.test | Chattogram Model School | TENANT_OWNER |
 | 01911000301 (mobile) | Chattogram Model School | GUARDIAN |
 
+## Phase 11 — student logins by Student ID
+
+- **Activation (FR-002/025):** students need no e-mail or mobile. `/activate` (or a student `/accept-invite` link) takes Full Name + Student ID + password; the server matches both against the registered record (English or Bangla name; case and spacing ignored). Failures are audited and capped at 5 per student per 15 minutes; wrong, unknown and throttled look the same.
+- **Sign-in (FR-001):** `POST auth/student-login` resolves the Student ID inside one school. The school code (tenant slug) is needed only when the ID is active at several schools; the browser remembers it, and `/login?as=student&school=<slug>` pre-fills it. `users.username` is an opaque `student:<id>` handle, so correcting a Student ID never breaks a login.
+- **Passwords (FR-002/008):** self-service under `/portal/account`; administrators with `student.password_reset` (owner, institution admin, campus admin — in scope) set a temporary one from the student profile. Never for a login that outranks them or is used at another school.
+
 ## Phase 10 — staff editing, staff logins, teacher workspace
 
 - **Staff lifecycle (FR-038/087):** `PATCH tenant/staff/:id` edits the profile; status has its own endpoint (`POST …/status`, reason required, audited). Suspended / ended employment suspends the login and signs the person out; ended employment also ends assignments. Reactivating never restores a login silently.

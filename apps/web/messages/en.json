@@ -61,7 +61,8 @@
     "myDashboard": "My Dashboard",
     "myStudents": "My Students",
     "classRoutine": "Class Routine",
-    "examsMarks": "Exams & Marks Entry"
+    "examsMarks": "Exams & Marks Entry",
+    "portalAccount": "My account"
   },
   "group": {
     "overview": "Overview",
@@ -593,7 +594,14 @@
     "mustChangeHint": "An administrator set your password. Choose your own to continue.",
     "changeHint": "You will stay signed in here and be signed out on other devices.",
     "signOutInstead": "Sign out instead",
-    "loginIdentifier": "Email, mobile or employee ID"
+    "loginIdentifier": "Email, mobile or employee ID",
+    "tabStaff": "Staff & guardians",
+    "tabStudent": "Student",
+    "subtitleStudent": "Use your Student ID and password.",
+    "forgotStudent": "Forgot password? Contact your school/college administration to reset your Student ID password.",
+    "forgotStaff": "Forgot password? Contact your school/college administration.",
+    "newStudent": "New student?",
+    "activateStudent": "Activate Student Portal"
   },
   "institution": {
     "title": "Institution settings",
@@ -1617,5 +1625,55 @@
     "viewReceipt": "View receipt",
     "downloadReceipt": "Download PDF",
     "backToFees": "Back to fees"
+  },
+  "studentLogin": {
+    "studentId": "Student ID",
+    "studentIdHint": "On your ID card, e.g. STU-2026-00001",
+    "school": "School code",
+    "schoolHint": "From your school, e.g. dhaka-ideal. Needed only if another school uses the same ID.",
+    "fullName": "Full name",
+    "fullNameHint": "Exactly as registered at your school (English or Bangla)",
+    "choosePassword": "Choose a password",
+    "confirmPassword": "Confirm password",
+    "passwordHint": "At least 10 characters",
+    "firstTime": "First time here?",
+    "activateTitle": "Activate Student Portal",
+    "activateHint": "Enter your full name and Student ID as your school registered them, then choose a password. No email or phone needed.",
+    "activate": "Activate portal",
+    "alreadyActive": "Already activated? Sign in",
+    "wrongLogin": "The Student ID or password is incorrect. If you haven’t activated your portal yet, do that first.",
+    "noMatch": "The full name and Student ID don’t match our records. Check them, or try again later if you made several attempts.",
+    "schoolRequired": "More than one school uses this Student ID. Enter your school code too.",
+    "tooMany": "Too many attempts. Wait a minute and try again.",
+    "failed": "Something went wrong. Please try again.",
+    "invalid": {
+      "fullName": "Enter your full name.",
+      "studentId": "Enter your Student ID, e.g. STU-2026-00001.",
+      "school": "Use the code your school gave you, e.g. dhaka-ideal.",
+      "password": "Use 10 to 128 characters.",
+      "passwordRequired": "Enter your password."
+    },
+    "account": "My account",
+    "profile": "Profile",
+    "name": "Name",
+    "signsInWith": "Signs in with",
+    "lastLogin": "Last sign-in",
+    "cardTitle": "Portal Login & Password",
+    "status": {
+      "ACTIVE": "Active",
+      "SUSPENDED": "Suspended",
+      "NOT_ACTIVATED": "Not Activated"
+    },
+    "mustChange": "Must change password",
+    "notActivatedHint": "The student can activate with their full name and Student ID from the sign-in page, or through an invitation link below.",
+    "reset": "Reset Student Password",
+    "resetTitle": "Reset password for {name}",
+    "resetHint": "Signs the student out everywhere. Give them the temporary password in person.",
+    "tempPassword": "Temporary password",
+    "modeGenerate": "Generate a strong password",
+    "modeCustom": "Set a custom password",
+    "forceChange": "Student must change it on next sign-in",
+    "once": "Shown only now. Share it privately.",
+    "done": "Done"
   }
 }

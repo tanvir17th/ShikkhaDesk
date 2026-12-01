@@ -2,7 +2,7 @@
 
 import { Suspense, useState, type ReactNode } from "react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
-import { Check, ChevronsUpDown, KeyRound, LogOut, Menu, Shield, ShieldCheck } from "lucide-react";
+import { Check, ChevronsUpDown, KeyRound, LogOut, Menu, Shield, ShieldCheck, UserRound } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { LogoMark, Wordmark } from "@/components/brand/logo";
 import { LangToggle, ThemeSwitcher } from "@/components/shell/controls";
@@ -75,7 +75,7 @@ export function AppShell({ children, area = "tenant" }: { children: ReactNode; a
             </Suspense>
             <ThemeSwitcher />
             {area === "tenant" && me?.activeTenantId && <NotificationBell />}
-            <UserMenu name={me?.user.fullName} />
+            <UserMenu name={me?.user.fullName} portal={portalUser} />
           </div>
         </header>
         <main className={cn("min-h-0 flex-1 overflow-y-auto print:overflow-visible", portalUser && "pb-16 lg:pb-0 print:pb-0")}>
@@ -247,7 +247,7 @@ function TenantSwitcher({ area }: { area: "tenant" | "platform" }) {
   );
 }
 
-function UserMenu({ name }: { name?: string }) {
+function UserMenu({ name, portal }: { name?: string; portal?: boolean }) {
   const t = useTranslations();
   const router = useRouter();
   const initials = (name ?? "?").split(" ").map((p) => p[0]).slice(0, 2).join("");
@@ -263,6 +263,7 @@ function UserMenu({ name }: { name?: string }) {
       <DropdownMenuContent align="end" className="w-52">
         <DropdownMenuLabel className="truncate">{name}</DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {portal && <DropdownMenuItem onSelect={() => router.push("/portal/account")}><UserRound className="size-4" /> {t("nav.portalAccount")}</DropdownMenuItem>}
         <DropdownMenuItem onSelect={() => router.push("/change-password")}><KeyRound className="size-4" /> {t("auth.changePassword")}</DropdownMenuItem>
         <DropdownMenuItem
           onSelect={async () => {

@@ -83,6 +83,31 @@ export class MembershipAdminService {
     return result;
   }
 
+  /** A password may be set by this school's admin only for a login no one else depends on. */
+  async passwordBlock(userId: string, tenantId: string, tx: Pick<ControlPrismaClient, "user"> = this.db): Promise<string | null> {
+    const u = await tx.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { memberships: { where: { tenantId: { not: tenantId } }, select: { id: true }, take: 1 }, platformRoles: { where: { revokedAt: null }, select: { id: true }, take: 1 } },
+    });
+    return u.memberships.length || u.platformRoles.length ? "This login is also used outside your school, so only its owner can change the password." : null;
+  }
+
+  /** Administrator-set password: unlocks, ends every session and pending reset link, audits. */
+  async setPassword(o: { userId: string; tenantId: string; actorUserId: string; passwordHash: string; mustChangePassword: boolean; action: string; targetType: string; targetId: string }) {
+    const { userId, tenantId } = o;
+    await this.db.$transaction(async (tx) => {
+      // Re-checked inside the transaction: the person may have joined another school meanwhile.
+      const blocked = await this.passwordBlock(userId, tenantId, tx);
+      if (blocked) throw new AppException("FORBIDDEN", blocked);
+      const now = new Date();
+      await tx.user.updateMany({ where: { id: userId }, data: { passwordHash: o.passwordHash, mustChangePassword: o.mustChangePassword, passwordChangedAt: now, failedLoginCount: 0, lockedUntil: null } });
+      await tx.membership.updateMany({ where: { tenantId, userId, status: "INVITED" }, data: { status: "ACTIVE", activatedAt: now } });
+      await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now, revokedReason: "admin_password_reset" } });
+      await tx.passwordResetToken.updateMany({ where: { userId, usedAt: null }, data: { usedAt: now } });
+      await this.audit.control({ tenantId, actorUserId: o.actorUserId, action: o.action, targetType: o.targetType, targetId: o.targetId, metadata: { mustChangePassword: o.mustChangePassword } }, tx);
+    });
+  }
+
   /** Suspending/revoking a membership ends that user's sessions in this tenant immediately. */
   async revokeTenantSessions(userId: string, tenantId: string, reason: string) {
     await this.db.refreshToken.updateMany({

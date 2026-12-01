@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BD_MOBILE, identifierSchema, passwordSchema } from "./auth.ts";
+import { BD_MOBILE, identifierSchema, studentIdentity, passwordSchema } from "./auth.ts";
 
 // ── Bangladesh phone numbers (FR-072) ─────────────────────────────────────────────
 /**
@@ -32,6 +32,8 @@ export const createInvitationSchema = z.object({
 export const invitationTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/, "Invalid invitation link");
 export const acceptInvitationSchema = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("register"), fullName: z.string().trim().min(2).max(120), identifier: identifierSchema, password: passwordSchema }),
+  /** STUDENT invitations only: name + Student ID are checked against the invited record. */
+  z.object({ mode: z.literal("student"), ...studentIdentity }),
   z.object({ mode: z.literal("signin"), identifier: identifierSchema, password: z.string().min(1).max(128) }),
 ]);
 export type AcceptInvitationInput = z.infer<typeof acceptInvitationSchema>;

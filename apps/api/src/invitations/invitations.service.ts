@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { EMPLOYMENT_BLOCKS_LOGIN, STAFF_LOGIN_ROLES, type AcceptInvitationInput, type StaffLoginRole } from "@shikkhadesk/shared";
+import { EMPLOYMENT_BLOCKS_LOGIN, normalizeName, STAFF_LOGIN_ROLES, type StudentActivateInput, type AcceptInvitationInput, type StaffLoginRole } from "@shikkhadesk/shared";
 import { AuditService } from "../audit/audit.service.js";
 import { can } from "../authz/access-policy.js";
 import type { Principal } from "../authz/principal.js";
@@ -11,12 +11,17 @@ import { ENV, type Env } from "../config/env.js";
 import type { AppTx, ControlPrismaClient } from "../database/prisma.factory.js";
 import { TenantDb } from "../database/tenant-db.service.js";
 import { CONTROL_DB } from "../database/tokens.js";
-import { AuthService } from "../identity/auth.service.js";
+import { AuthService, SCHOOL_REQUIRED } from "../identity/auth.service.js";
 import { PasswordService } from "../identity/password.service.js";
 import { loadStudentFor } from "../students/student-access.js";
 
 const sha256 = (v: string) => createHash("sha256").update(v).digest("hex");
 const INVALID_LINK = () => new AppException("NOT_FOUND", "This invitation link isn’t valid.");
+const NO_MATCH = () => new AppException("INVALID_CREDENTIALS", "The full name and Student ID don’t match our records. Check them with your school office.");
+const ACTIVATION_ATTEMPTS = 5;
+const ACTIVATION_WINDOW_MIN = 15;
+const STUDENT_SELECT = { id: true, tenantId: true, institutionId: true, studentNo: true, fullName: true, fullNameBn: true, status: true, userId: true } as const;
+type ActivatingStudent = { id: string; tenantId: string; institutionId: string; studentNo: string; fullName: string; fullNameBn: string | null; status: string; userId: string | null };
 /** "Mahin Ahmed" → "Mahin A." — enough to recognise, not enough to leak a full name. */
 const shortName = (full: string) => {
   const [first, ...rest] = full.trim().split(/\s+/);
@@ -218,8 +223,7 @@ export class InvitationsService {
     let children: string[] = [];
     if (status === "VALID") {
       if (inv.studentId) {
-        const s = await this.control.student.findUnique({ where: { id: inv.studentId }, select: { fullName: true } });
-        name = shortName(s?.fullName ?? "");
+        // The student proves who they are by typing the name, so the page must not hint at it.
       } else if (inv.employeeId) {
         const e = await this.control.employee.findUnique({ where: { id: inv.employeeId }, select: { fullName: true } });
         name = shortName(e?.fullName ?? "");
@@ -239,6 +243,17 @@ export class InvitationsService {
     const status = this.status(inv);
     if (status !== "VALID") throw new AppException("CONFLICT", status === "EXPIRED" ? "This invitation has expired. Ask the school for a new link." : "This invitation was already used or was cancelled.");
     if (inv.tenant.status === "SUSPENDED" || inv.tenant.status === "ARCHIVED") throw new AppException("FORBIDDEN", "This school’s account is not active.");
+
+    if (inv.kind === "STUDENT") {
+      if (input.mode !== "student") throw new AppException("VALIDATION_FAILED", "Students activate with their full name and Student ID.", [{ path: "studentId", message: "Required" }]);
+      const passwordHash = await this.passwords.hash(input.password);
+      const s = await this.control.student.findUnique({ where: { id: inv.studentId! }, select: STUDENT_SELECT });
+      await this.verifyIdentity(s, input);
+      if (s!.userId) throw new AppException("CONFLICT", "This student already has a portal login.");
+      const userId = await this.control.$transaction((tx) => this.openStudentLogin(tx, s!, passwordHash, inv.id));
+      return this.auth.startSession(userId, inv.tenantId);
+    }
+    if (input.mode === "student") throw new AppException("VALIDATION_FAILED", "This invitation isn’t for a student.");
 
     // Existing account: verify the password BEFORE touching anything (normal lockout applies).
     const existing = input.mode === "signin" ? await this.auth.authenticate(input.identifier, input.password) : null;
@@ -275,15 +290,6 @@ export class InvitationsService {
         if (!linked.count) throw new AppException("CONFLICT", "This staff member already has a login.");
         institutionId = e.campus.institutionId;
         if (STAFF_LOGIN_ROLES[inv.roleKey as StaffLoginRole] === "CAMPUS") campusId = e.campusId;
-      } else if (inv.kind === "STUDENT") {
-        const s = await tx.student.findUnique({ where: { id: inv.studentId! }, select: { userId: true, institutionId: true } });
-        if (!s) throw INVALID_LINK();
-        if (await tx.student.findFirst({ where: { tenantId: inv.tenantId, userId: user.id }, select: { id: true } })) {
-          throw new AppException("CONFLICT", "This account is already linked to another student at this school.");
-        }
-        const linked = await tx.student.updateMany({ where: { id: inv.studentId!, userId: null }, data: { userId: user.id } });
-        if (!linked.count) throw new AppException("CONFLICT", "This student already has a portal login.");
-        institutionId = s.institutionId;
       } else {
         if (await tx.guardian.findFirst({ where: { tenantId: inv.tenantId, userId: user.id }, select: { id: true } })) {
           throw new AppException("CONFLICT", "This account is already linked to another guardian record at this school.");
@@ -300,14 +306,14 @@ export class InvitationsService {
       let m = await tx.membership.findUnique({ where: { tenantId_userId: { tenantId: inv.tenantId, userId: user.id } } });
       if (m && m.status !== "ACTIVE") throw new AppException("FORBIDDEN", "Your access to this school is suspended. Please contact the school office.");
       m ??= await tx.membership.create({ data: { tenantId: inv.tenantId, userId: user.id, status: "ACTIVE", activatedAt: new Date() } });
-      const role = await tx.role.findFirstOrThrow({ where: { tenantId: inv.tenantId, key: inv.kind === "EMPLOYEE" ? inv.roleKey! : inv.kind } });
+      const role = await tx.role.findFirstOrThrow({ where: { tenantId: inv.tenantId, key: inv.kind === "EMPLOYEE" ? inv.roleKey! : "GUARDIAN" } });
       if (!(await tx.membershipRole.findFirst({ where: { membershipId: m.id, roleId: role.id, ...(inv.kind === "EMPLOYEE" ? { institutionId, campusId } : {}) } }))) {
         await tx.membershipRole.create({ data: { tenantId: inv.tenantId, membershipId: m.id, roleId: role.id, scopeType: campusId ? "CAMPUS" : "INSTITUTION", institutionId, campusId } });
       }
       await this.audit.control(
         {
           tenantId: inv.tenantId, action: "portal.invitation_accepted", actorUserId: user.id, targetType: inv.kind.toLowerCase(),
-          targetId: inv.studentId ?? inv.guardianId ?? inv.employeeId!, metadata: { invitationId: inv.id, mode: input.mode, newAccount: input.mode === "register" },
+          targetId: inv.guardianId ?? inv.employeeId!, metadata: { invitationId: inv.id, mode: input.mode, newAccount: input.mode === "register" },
         },
         tx,
       );
@@ -315,5 +321,60 @@ export class InvitationsService {
     });
     return this.auth.startSession(userId, inv.tenantId);
   }
-}
 
+  // ── Students: Full Name + Student ID, no e-mail or mobile (FR-002, FR-025) ──────
+  /** Activation from the sign-in page, without an invitation link. */
+  async activateStudent(input: StudentActivateInput) {
+    const passwordHash = await this.passwords.hash(input.password); // first, so timing says nothing
+    const found = await this.control.student.findMany({
+      where: { studentNo: input.studentId, tenant: { status: { notIn: ["SUSPENDED", "ARCHIVED"] }, ...(input.school ? { slug: input.school } : {}) } },
+      select: STUDENT_SELECT,
+      take: 2,
+    });
+    if (found.length > 1) throw SCHOOL_REQUIRED();
+    const s = found[0] ?? null;
+    await this.verifyIdentity(s, input);
+    // Only said to someone who already gave the right name.
+    if (s!.userId) throw new AppException("CONFLICT", "This portal login is already active. Sign in with your Student ID, or ask the school office to reset the password.");
+    if (s!.status !== "ACTIVE") throw new AppException("CONFLICT", "This student record isn’t active. Please contact the school office.");
+    const userId = await this.control.$transaction((tx) => this.openStudentLogin(tx, s!, passwordHash, null));
+    return this.auth.startSession(userId, s!.tenantId);
+  }
+
+  /**
+   * Strict match against the registered record (English or Bangla name). Wrong, unknown and
+   * throttled all give the same answer; failures are audited and capped per student, not just per IP.
+   */
+  private async verifyIdentity(s: ActivatingStudent | null, input: { fullName: string; studentId: string }) {
+    const name = normalizeName(input.fullName);
+    const throttled = s && (await this.control.auditLog.count({
+      where: { tenantId: s.tenantId, action: "portal.activation_failed", targetId: s.id, occurredAt: { gt: new Date(Date.now() - ACTIVATION_WINDOW_MIN * 60_000) } },
+    })) >= ACTIVATION_ATTEMPTS;
+    if (s && !throttled && s.studentNo === input.studentId && [s.fullName, s.fullNameBn].some((n) => n && normalizeName(n) === name)) return;
+    if (s && !throttled) await this.audit.control({ tenantId: s.tenantId, action: "portal.activation_failed", targetType: "student", targetId: s.id });
+    throw NO_MATCH();
+  }
+
+  /** One transaction: login + link + STUDENT membership; every other open invitation dies. */
+  private async openStudentLogin(tx: Parameters<Parameters<ControlPrismaClient["$transaction"]>[0]>[0], s: ActivatingStudent, passwordHash: string, invitationId: string | null) {
+    const now = new Date();
+    // Lock the row first: of two simultaneous activations the loser waits here, then sees the link.
+    await tx.student.updateMany({ where: { id: s.id, userId: null }, data: { userId: null } });
+    if ((await tx.student.findUniqueOrThrow({ where: { id: s.id }, select: { userId: true } })).userId) throw new AppException("CONFLICT", "This student already has a portal login.");
+    const user = await tx.user.create({ data: { username: `student:${s.id}`, fullName: s.fullName, passwordHash, passwordChangedAt: now }, select: { id: true } });
+    if (invitationId) {
+      const claimed = await tx.portalInvitation.updateMany({ where: { id: invitationId, usedAt: null, revokedAt: null, expiresAt: { gt: now } }, data: { usedAt: now, usedById: user.id } });
+      if (!claimed.count) throw new AppException("CONFLICT", "This invitation was already used or was cancelled.");
+    }
+    await tx.portalInvitation.updateMany({ where: { studentId: s.id, usedAt: null, revokedAt: null }, data: { revokedAt: now } });
+    await tx.student.updateMany({ where: { id: s.id, userId: null }, data: { userId: user.id } });
+    const m = await tx.membership.create({ data: { tenantId: s.tenantId, userId: user.id, status: "ACTIVE", activatedAt: now }, select: { id: true } });
+    const role = await tx.role.findFirstOrThrow({ where: { tenantId: s.tenantId, key: "STUDENT" }, select: { id: true } });
+    await tx.membershipRole.create({ data: { tenantId: s.tenantId, membershipId: m.id, roleId: role.id, scopeType: "INSTITUTION", institutionId: s.institutionId } });
+    await this.audit.control(
+      { tenantId: s.tenantId, action: invitationId ? "portal.invitation_accepted" : "portal.student_activated", actorUserId: user.id, targetType: "student", targetId: s.id, metadata: invitationId ? { invitationId, mode: "student", newAccount: true } : { method: "name_and_student_id" } },
+      tx,
+    );
+    return user.id;
+  }
+}

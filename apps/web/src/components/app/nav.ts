@@ -1,4 +1,4 @@
-import { Bell, CalendarClock, Clock3, LifeBuoy, ScrollText, CalendarDays, ClipboardList, Home, Megaphone, Trophy, Wallet, BadgePercent, BarChart3, BookOpen, Building2, CalendarRange, ClipboardCheck, FileSpreadsheet, FileText, GraduationCap, HandCoins, LayoutDashboard, Layers, NotebookPen, ReceiptText, Settings2, Upload, Users, type LucideIcon } from "lucide-react";
+import { UserRound, Bell, CalendarClock, Clock3, LifeBuoy, ScrollText, CalendarDays, ClipboardList, Home, Megaphone, Trophy, Wallet, BadgePercent, BarChart3, BookOpen, Building2, CalendarRange, ClipboardCheck, FileSpreadsheet, FileText, GraduationCap, HandCoins, LayoutDashboard, Layers, NotebookPen, ReceiptText, Settings2, Upload, Users, type LucideIcon } from "lucide-react";
 import type { Permission } from "@shikkhadesk/shared";
 
 export interface AppNavItem {
@@ -7,7 +7,7 @@ export interface AppNavItem {
     | "nav.takeAttendance" | "nav.attendanceSummary" | "nav.examsResults"
     | "nav.dashboard" | "nav.collect" | "nav.invoices" | "nav.payments" | "nav.concessions" | "nav.feeSetup" | "nav.reports"
     | "nav.admissions" | "nav.timetable" | "nav.timetableSetup" | "nav.notices"
-    | "nav.portalHome" | "nav.portalTimetable" | "nav.portalAttendance" | "nav.portalResults" | "nav.portalFees" | "nav.portalNotices"
+    | "nav.portalHome" | "nav.portalTimetable" | "nav.portalAttendance" | "nav.portalResults" | "nav.portalFees" | "nav.portalNotices" | "nav.portalAccount"
     | "nav.myDashboard" | "nav.myStudents" | "nav.classRoutine" | "nav.examsMarks"
     | "nav.platformDashboard" | "nav.platformTenants" | "nav.platformPlans" | "nav.platformSubscriptions" | "nav.platformSupport" | "nav.platformAudit";
   href: string;
@@ -34,6 +34,7 @@ export const APP_NAV: AppNavGroup[] = [
       { key: "nav.portalResults", href: "/portal/results", icon: Trophy, permission: PORTAL },
       { key: "nav.portalFees", href: "/portal/fees", icon: Wallet, permission: PORTAL },
       { key: "nav.portalNotices", href: "/notices", icon: Bell, permission: PORTAL },
+      { key: "nav.portalAccount", href: "/portal/account", icon: UserRound, permission: PORTAL },
     ],
   },
   {

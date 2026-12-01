@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, KeyRound, Link2, Loader2, UserPlus } from "lucide-react";
+import { KeyRound, Link2, Loader2, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import type { StaffLoginRole } from "@shikkhadesk/shared";
+import { CopyRow } from "@/components/app/copy-row";
 import { ErrorBlock, Field, LoadingBlock, Section, toastError } from "@/components/app/page";
 import { ReasonDialog } from "@/components/patterns/confirm-dialogs";
 import { Badge } from "@/components/ui/badge";
@@ -17,20 +18,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { api } from "@/lib/client/api";
 import { usePlatformFmt } from "@/lib/client/platform";
+import { generatePassword } from "@/lib/client/temp-password";
 import { useCan } from "@/lib/client/session";
 import type { Employee } from "@/lib/client/types";
 
 type Account =
   | { linked: false; invitation: { id: string; roleKey: StaffLoginRole; expiresAt: string; status: "OPEN" | "USED" | "REVOKED" | "EXPIRED" } | null; email: string | null; phone: string; suggestedRole: StaffLoginRole; roleOptions: StaffLoginRole[]; can: { invite: boolean } }
   | { linked: true; login: { email: string | null; phone: string | null; employeeLogin: string; lastLoginAt: string | null; mustChangePassword: boolean }; status: "ACTIVE" | "INVITED" | "SUSPENDED" | "REVOKED" | "DISABLED"; roles: string[]; can: { toggle: boolean; resetPassword: boolean }; blockedReason: string | null };
-
-/** 14 unambiguous characters from the browser's CSPRNG (rejection-sampled, no modulo bias). */
-function generate() {
-  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
-  let out = "";
-  while (out.length < 14) for (const b of crypto.getRandomValues(new Uint8Array(32))) if (b < 224 && out.length < 14) out += abc[b % abc.length];
-  return out;
-}
 
 export function StaffAccount({ e }: { e: Employee }) {
   const t = useTranslations("staff.account");
@@ -128,19 +122,6 @@ function RolePicker({ value, options, onChange }: { value: string; options: Staf
   );
 }
 
-function CopyRow({ id, label, value }: { id: string; label: string; value: string }) {
-  const t = useTranslations("staff.account");
-  const [copied, setCopied] = useState(false);
-  return (
-    <Field id={id} label={label}>
-      <div className="flex gap-2">
-        <Input id={id} readOnly value={value} className="font-mono text-xs" onFocus={(x) => x.currentTarget.select()} />
-        <Button type="button" variant="outline" aria-label={t("copy")} onClick={() => void navigator.clipboard.writeText(value).then(() => setCopied(true), () => toast.error(t("copyFailed")))}>{copied ? <Check /> : <Copy />}</Button>
-      </div>
-    </Field>
-  );
-}
-
 function InviteDialog({ open, onClose, e, a, onDone }: { open: boolean; onClose: () => void; e: Employee; a: Extract<Account, { linked: false }>; onDone: () => void }) {
   const t = useTranslations("staff.account");
   const [role, setRole] = useState<StaffLoginRole>(a.roleOptions.includes(a.suggestedRole) ? a.suggestedRole : a.roleOptions[0]!);
@@ -217,7 +198,7 @@ function PasswordDialog({ mode, onClose, e, a, onDone }: { mode: "create" | "res
               </>
             )}
             <Field id="acc-password" label={t("password")} hint={t("passwordHint")}>
-              <div className="flex gap-2"><Input id="acc-password" autoComplete="off" className="font-mono" value={password} onChange={(x) => setPassword(x.target.value)} /><Button type="button" variant="outline" onClick={() => setPassword(generate())}>{t("generate")}</Button></div>
+              <div className="flex gap-2"><Input id="acc-password" autoComplete="off" className="font-mono" value={password} onChange={(x) => setPassword(x.target.value)} /><Button type="button" variant="outline" onClick={() => setPassword(generatePassword())}>{t("generate")}</Button></div>
             </Field>
             <Label className="font-normal"><Switch checked={must} onCheckedChange={setMust} /> {t("forceChange")}</Label>
           </div>

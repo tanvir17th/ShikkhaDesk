@@ -289,6 +289,8 @@ model User {
   email             String?    @unique @db.VarChar(254)
   /// Stored in local BD format 01XXXXXXXXX.
   phone             String?    @unique @db.VarChar(20)
+  /// Student logins without e-mail/mobile: opaque "student:<id>" (never shown or typed).
+  username          String?    @unique @db.VarChar(64)
   fullName          String     @map("full_name") @db.VarChar(120)
   /// Argon2id PHC string. NULL until an invited user sets a password.
   /// The runtime role has NO column privilege on this field (migration 0002).
@@ -1078,6 +1080,7 @@ model Student {
   @@unique([tenantId, id])
   @@unique([tenantId, studentNo])
   @@index([tenantId, status])
+  @@index([studentNo])
   @@map("students")
 }
 

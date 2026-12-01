@@ -649,6 +649,28 @@ M["staff"].update({
   },
 })
 
+# ── Phase 11: student logins (Student ID + password, no e-mail / mobile) ──
+M["nav"].update({"portalAccount": ("My account", "আমার অ্যাকাউন্ট")})
+M["auth"].update({
+  "tabStaff": ("Staff & guardians", "কর্মী ও অভিভাবক"), "tabStudent": ("Student", "শিক্ষার্থী"), "subtitleStudent": ("Use your Student ID and password.", "আপনার শিক্ষার্থী আইডি ও পাসওয়ার্ড ব্যবহার করুন।"),
+  "forgotStudent": ("Forgot password? Contact your school/college administration to reset your Student ID password.", "পাসওয়ার্ড ভুলে গেছেন? শিক্ষার্থী আইডির পাসওয়ার্ড রিসেট করতে আপনার স্কুল/কলেজ প্রশাসনের সাথে যোগাযোগ করুন।"),
+  "forgotStaff": ("Forgot password? Contact your school/college administration.", "পাসওয়ার্ড ভুলে গেছেন? আপনার স্কুল/কলেজ প্রশাসনের সাথে যোগাযোগ করুন।"),
+  "newStudent": ("New student?", "নতুন শিক্ষার্থী?"), "activateStudent": ("Activate Student Portal", "শিক্ষার্থী পোর্টাল সক্রিয় করুন"),
+})
+M["studentLogin"] = {
+  "studentId": ("Student ID", "শিক্ষার্থী আইডি"), "studentIdHint": ("On your ID card, e.g. STU-2026-00001", "আইডি কার্ডে আছে, যেমন STU-2026-00001 (ইংরেজিতে)"), "school": ("School code", "প্রতিষ্ঠানের কোড"), "schoolHint": ("From your school, e.g. dhaka-ideal. Needed only if another school uses the same ID.", "প্রতিষ্ঠান থেকে জানুন, যেমন dhaka-ideal। অন্য প্রতিষ্ঠানে একই আইডি থাকলেই কেবল দরকার।"),
+  "fullName": ("Full name", "পূর্ণ নাম"), "fullNameHint": ("Exactly as registered at your school (English or Bangla)", "প্রতিষ্ঠানে যেভাবে নিবন্ধিত (ইংরেজি বা বাংলা)"), "choosePassword": ("Choose a password", "পাসওয়ার্ড দিন"), "confirmPassword": ("Confirm password", "পাসওয়ার্ড নিশ্চিত করুন"), "passwordHint": ("At least 10 characters", "কমপক্ষে ১০ অক্ষর"),
+  "firstTime": ("First time here?", "প্রথমবার?"), "activateTitle": ("Activate Student Portal", "শিক্ষার্থী পোর্টাল সক্রিয় করুন"), "activateHint": ("Enter your full name and Student ID as your school registered them, then choose a password. No email or phone needed.", "প্রতিষ্ঠানে নিবন্ধিত পূর্ণ নাম ও শিক্ষার্থী আইডি লিখে পাসওয়ার্ড দিন। ই-মেইল বা ফোন লাগবে না।"), "activate": ("Activate portal", "পোর্টাল সক্রিয় করুন"), "alreadyActive": ("Already activated? Sign in", "আগেই সক্রিয়? সাইন ইন করুন"),
+  "wrongLogin": ("The Student ID or password is incorrect. If you haven’t activated your portal yet, do that first.", "শিক্ষার্থী আইডি বা পাসওয়ার্ড সঠিক নয়। পোর্টাল সক্রিয় না করে থাকলে আগে তা করুন।"), "noMatch": ("The full name and Student ID don’t match our records. Check them, or try again later if you made several attempts.", "পূর্ণ নাম ও শিক্ষার্থী আইডি আমাদের রেকর্ডের সাথে মেলেনি। যাচাই করুন; কয়েকবার চেষ্টা করে থাকলে পরে আবার চেষ্টা করুন।"),
+  "schoolRequired": ("More than one school uses this Student ID. Enter your school code too.", "একাধিক প্রতিষ্ঠানে এই আইডি আছে। প্রতিষ্ঠানের কোডও লিখুন।"), "tooMany": ("Too many attempts. Wait a minute and try again.", "অনেকবার চেষ্টা হয়েছে। এক মিনিট পরে চেষ্টা করুন।"), "failed": ("Something went wrong. Please try again.", "কিছু সমস্যা হয়েছে। আবার চেষ্টা করুন।"),
+  "invalid": {"fullName": ("Enter your full name.", "পূর্ণ নাম লিখুন।"), "studentId": ("Enter your Student ID, e.g. STU-2026-00001.", "শিক্ষার্থী আইডি লিখুন, যেমন STU-2026-00001।"), "school": ("Use the code your school gave you, e.g. dhaka-ideal.", "প্রতিষ্ঠানের দেওয়া কোড লিখুন, যেমন dhaka-ideal।"), "password": ("Use 10 to 128 characters.", "১০ থেকে ১২৮ অক্ষর ব্যবহার করুন।"), "passwordRequired": ("Enter your password.", "পাসওয়ার্ড লিখুন।")},
+  "account": ("My account", "আমার অ্যাকাউন্ট"), "profile": ("Profile", "প্রোফাইল"), "name": ("Name", "নাম"), "signsInWith": ("Signs in with", "যা দিয়ে সাইন ইন"), "lastLogin": ("Last sign-in", "সর্বশেষ সাইন ইন"),
+  "cardTitle": ("Portal Login & Password", "পোর্টাল লগইন ও পাসওয়ার্ড"), "status": {"ACTIVE": ("Active", "সক্রিয়"), "SUSPENDED": ("Suspended", "স্থগিত"), "NOT_ACTIVATED": ("Not Activated", "সক্রিয় নয়")}, "mustChange": ("Must change password", "পাসওয়ার্ড বদলাতে হবে"),
+  "notActivatedHint": ("The student can activate with their full name and Student ID from the sign-in page, or through an invitation link below.", "শিক্ষার্থী সাইন ইন পাতা থেকে পূর্ণ নাম ও শিক্ষার্থী আইডি দিয়ে, অথবা নিচের আমন্ত্রণ লিংকে সক্রিয় করতে পারবেন।"),
+  "reset": ("Reset Student Password", "শিক্ষার্থীর পাসওয়ার্ড রিসেট"), "resetTitle": ("Reset password for {name}", "{name} এর পাসওয়ার্ড রিসেট"), "resetHint": ("Signs the student out everywhere. Give them the temporary password in person.", "সব জায়গা থেকে সাইন আউট হবে। অস্থায়ী পাসওয়ার্ডটি সরাসরি দিন।"),
+  "tempPassword": ("Temporary password", "অস্থায়ী পাসওয়ার্ড"), "modeGenerate": ("Generate a strong password", "শক্তিশালী পাসওয়ার্ড তৈরি করুন"), "modeCustom": ("Set a custom password", "নিজে পাসওয়ার্ড দিন"), "forceChange": ("Student must change it on next sign-in", "পরের সাইন ইনে বদলানো বাধ্যতামূলক"), "once": ("Shown only now. Share it privately.", "শুধু এখনই দেখানো হচ্ছে। গোপনে দিন।"), "done": ("Done", "সম্পন্ন"),
+}
+
 def split(node, idx):
     return {k: (split(v, idx) if isinstance(v, dict) else v[idx]) for k, v in node.items()}
 

@@ -2,6 +2,7 @@ import { EMPLOYEE_LOGIN } from "@shikkhadesk/shared";
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import type {
+  StudentLoginInput,
   LoginInput,
   MembershipSummary,
   SessionResponse,
@@ -14,6 +15,7 @@ import { CONTROL_DB } from "../database/tokens.js";
 import type { ControlPrismaClient } from "../database/prisma.factory.js";
 import { NotificationPort } from "./notifications.js";
 import { PasswordService } from "./password.service.js";
+import type { User } from "../generated/prisma/client.js";
 import { TokenService } from "./token.service.js";
 
 const MAX_FAILED_ATTEMPTS = 5;
@@ -21,6 +23,8 @@ const LOCK_MINUTES = 15;
 const BLOCKED_TENANT_STATUS = ["SUSPENDED", "ARCHIVED"] as const;
 /** Same message for unknown account, wrong password, locked or suspended (SRS 10.1). */
 const INVALID = () => new AppException("INVALID_CREDENTIALS", "The identifier or password is incorrect.");
+
+export const SCHOOL_REQUIRED = () => new AppException("SCHOOL_REQUIRED", "More than one school uses this Student ID. Enter your school code too.", [{ path: "school", message: "Enter your school code" }]);
 
 @Injectable()
 export class AuthService {
@@ -44,12 +48,16 @@ export class AuthService {
    * Returns the user or throws INVALID_CREDENTIALS — never says which part was wrong.
    */
   async authenticate(identifier: string, password: string) {
-    const input = { identifier, password };
-    const employee = EMPLOYEE_LOGIN.exec(input.identifier);
+    const employee = EMPLOYEE_LOGIN.exec(identifier);
     const user = employee
       ? await this.employeeUser(employee[1]!, employee[2]!)
-      : await this.db.user.findUnique({ where: input.identifier.includes("@") ? { email: input.identifier } : { phone: input.identifier } });
+      : await this.db.user.findUnique({ where: identifier.includes("@") ? { email: identifier } : { phone: identifier } });
+    return this.verifyUser(user, password);
+  }
 
+  /** The password + lockout + audit half of authenticate(), for an already resolved user. */
+  private async verifyUser(user: User | null, password: string) {
+    const input = { password };
     if (!user || !user.passwordHash) {
       await this.passwords.verifyAgainstDummy(input.password);
       await this.audit.control({ tenantId: null, action: "auth.login.failed", metadata: { reason: "unknown_or_unactivated" } });
@@ -87,13 +95,28 @@ export class AuthService {
     return e ? this.db.user.findUnique({ where: { id: e.userId! } }) : null;
   }
 
+  /**
+   * FR-001 — Student ID + password. The ID is unique per school, so the school code decides;
+   * without one, it resolves only if exactly one school has an activated login with that ID.
+   * The session is opened in that school.
+   */
+  async studentLogin(input: StudentLoginInput): Promise<SessionResponse> {
+    const found = await this.db.student.findMany({
+      where: { studentNo: input.studentId, userId: { not: null }, tenant: { status: { notIn: [...BLOCKED_TENANT_STATUS] }, ...(input.school ? { slug: input.school } : {}) } },
+      select: { userId: true, tenantId: true },
+      take: 2,
+    });
+    if (found.length > 1) throw SCHOOL_REQUIRED();
+    const s = found[0];
+    const user = await this.verifyUser(s ? await this.db.user.findUnique({ where: { id: s.userId! } }) : null, input.password);
+    return this.startSession(user.id, s!.tenantId, input.password);
+  }
+
   /** Own password change: the current one is required; every OTHER session ends. */
-  async changePassword(userId: string, sessionId: string, current: string, next: string) {
-    const user = await this.db.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, phone: true, passwordHash: true } });
+  async changePassword(userId: string, sessionId: string, tenantId: string | null, current: string, next: string) {
+    const user = await this.db.user.findUniqueOrThrow({ where: { id: userId } });
     // Same lockout counter as sign-in, so a stolen session can't brute-force the password here.
-    const identifier = user.email ?? user.phone;
-    if (!identifier) throw INVALID();
-    await this.authenticate(identifier, current).catch(() => {
+    await this.verifyUser(user, current).catch(() => {
       throw new AppException("VALIDATION_FAILED", "The current password is incorrect.", [{ path: "currentPassword", message: "Incorrect" }]);
     });
     if (current === next) throw new AppException("VALIDATION_FAILED", "Choose a different password.", [{ path: "newPassword", message: "Same as the current one" }]);
@@ -102,7 +125,7 @@ export class AuthService {
       await tx.user.updateMany({ where: { id: userId }, data: { passwordHash, passwordChangedAt: new Date(), mustChangePassword: false, failedLoginCount: 0, lockedUntil: null } });
       await tx.refreshToken.updateMany({ where: { userId, revokedAt: null, familyId: { not: sessionId } }, data: { revokedAt: new Date(), revokedReason: "password_changed" } });
       await tx.passwordResetToken.updateMany({ where: { userId, usedAt: null }, data: { usedAt: new Date() } });
-      await this.audit.control({ tenantId: null, action: "auth.password_changed", actorUserId: userId }, tx);
+      await this.audit.control({ tenantId, action: "auth.password_changed", actorUserId: userId, targetType: "user", targetId: userId }, tx);
     });
   }
 

@@ -23,8 +23,8 @@ test("coordinators manage rooms on the bell schedule & rooms page", async ({ pag
 });
 
 test("a student is invited from their profile and onboards through the link", async ({ page, browser }) => {
-  const [s] = await query<{ id: string }>(
-    `SELECT s.id FROM students s JOIN tenants t ON t.id = s.tenant_id
+  const [s] = await query<{ id: string; full_name: string; student_no: string }>(
+    `SELECT s.id, s.full_name, s.student_no FROM students s JOIN tenants t ON t.id = s.tenant_id
       WHERE t.slug = 'dhaka-ideal' AND s.user_id IS NULL AND EXISTS (SELECT 1 FROM enrollments e WHERE e.student_id = s.id AND e.status = 'ACTIVE')
       ORDER BY s.student_no DESC LIMIT 1`,
   );
@@ -41,13 +41,18 @@ test("a student is invited from their profile and onboards through the link", as
   const ctx = await browser.newContext();
   const invitee = await ctx.newPage();
   await invitee.goto(new URL(link).pathname + new URL(link).search);
-  await expect(invitee.getByRole("heading", { name: /Welcome,/ })).toBeVisible();
-  await invitee.getByLabel("Your full name").fill("E2E Portal Student");
-  await invitee.getByLabel("Email or mobile number").fill(`0178${String(Date.now()).slice(-7)}`);
+  await expect(invitee.getByRole("heading", { name: "Activate Student Portal" })).toBeVisible();
+  await expect(invitee.getByText(/Email or mobile|I already have one/)).toHaveCount(0);
+  await invitee.getByLabel("Full name").fill("Wrong Person");
+  await invitee.getByLabel("Student ID").fill(s!.student_no);
   await invitee.getByLabel("Choose a password").fill("e2e-long-password");
-  await invitee.getByRole("button", { name: "Create login & continue" }).click();
+  await invitee.getByLabel("Confirm password").fill("e2e-long-password");
+  await invitee.getByRole("button", { name: "Activate portal" }).click();
+  await expect(invitee.getByRole("alert").filter({ hasText: "don’t match" })).toBeVisible();
+  await invitee.getByLabel("Full name").fill(` ${s!.full_name.toUpperCase()} `);
+  await invitee.getByRole("button", { name: "Activate portal" }).click();
   await invitee.waitForURL(/\/en\/portal$/);
-  await expect(invitee.getByRole("heading", { name: /^Hello, E2E/, level: 1 })).toBeVisible();
+  await expect(invitee.getByRole("heading", { name: `Hello, ${s!.full_name.split(" ")[0]}`, level: 1 })).toBeVisible();
 
   // The same link can't be used twice.
   const again = await ctx.newPage();
