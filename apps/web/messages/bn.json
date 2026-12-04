@@ -569,7 +569,9 @@
     "previous": "আগের পৃষ্ঠা",
     "nextPage": "পরের পৃষ্ঠা",
     "showing": "{total} এর মধ্যে {from}–{to}",
-    "required": "আবশ্যক"
+    "required": "আবশ্যক",
+    "showPassword": "পাসওয়ার্ড দেখান",
+    "hidePassword": "পাসওয়ার্ড লুকান"
   },
   "auth": {
     "title": "শিক্ষাডেস্কে সাইন ইন করুন",

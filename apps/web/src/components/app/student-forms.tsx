@@ -8,6 +8,7 @@ import { studentActivateSchema, studentLoginSchema, type SessionResponse } from 
 import { Field } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Link } from "@/i18n/navigation";
 import { rememberedSchool, rememberSchool } from "@/lib/client/student-login";
 
@@ -52,8 +53,13 @@ function useStudentForm(needsSchool: boolean) {
   };
   const field = (k: Key, label: string, o: { type?: string; auto?: string; hint?: string } = {}) => (
     <Field id={`st-${k}`} label={label} hint={o.hint} error={errors[k]}>
-      <Input id={`st-${k}`} name={k} type={o.type ?? "text"} autoComplete={o.auto} autoCapitalize={k === "studentId" ? "characters" : undefined} className="h-11" value={values[k]} aria-invalid={!!errors[k]}
-        onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))} />
+      {o.type === "password" ? (
+        <PasswordInput id={`st-${k}`} name={k} autoComplete={o.auto} className="h-11" value={values[k]} aria-invalid={!!errors[k]}
+          onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))} />
+      ) : (
+        <Input id={`st-${k}`} name={k} type={o.type ?? "text"} autoComplete={o.auto} autoCapitalize={k === "studentId" ? "characters" : undefined} className="h-11" value={values[k]} aria-invalid={!!errors[k]}
+          onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))} />
+      )}
     </Field>
   );
   const alert = error && <p role="alert" className="rounded-lg bg-destructive-subtle px-3 py-2 text-sm text-destructive-subtle-foreground">{error}</p>;

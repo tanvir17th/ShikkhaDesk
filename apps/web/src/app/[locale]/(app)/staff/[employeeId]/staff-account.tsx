@@ -12,7 +12,7 @@ import { ReasonDialog } from "@/components/patterns/confirm-dialogs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -198,7 +198,7 @@ function PasswordDialog({ mode, onClose, e, a, onDone }: { mode: "create" | "res
               </>
             )}
             <Field id="acc-password" label={t("password")} hint={t("passwordHint")}>
-              <div className="flex gap-2"><Input id="acc-password" autoComplete="off" className="font-mono" value={password} onChange={(x) => setPassword(x.target.value)} /><Button type="button" variant="outline" onClick={() => setPassword(generatePassword())}>{t("generate")}</Button></div>
+              <div className="flex gap-2"><PasswordInput id="acc-password" autoComplete="off" defaultVisible className="font-mono" value={password} onChange={(x) => setPassword(x.target.value)} /><Button type="button" variant="outline" onClick={() => setPassword(generatePassword())}>{t("generate")}</Button></div>
             </Field>
             <Label className="font-normal"><Switch checked={must} onCheckedChange={setMust} /> {t("forceChange")}</Label>
           </div>

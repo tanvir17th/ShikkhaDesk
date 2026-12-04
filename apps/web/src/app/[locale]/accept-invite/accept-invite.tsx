@@ -11,6 +11,7 @@ import { Field } from "@/components/app/page";
 import { LangToggle, ThemeSwitcher } from "@/components/shell/controls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface Preview {
@@ -122,7 +123,11 @@ function Accept({ preview, token, lang }: { preview: Preview; token: string; lan
   };
   const field = (k: "fullName" | "identifier" | "password", label: string, type = "text", autoComplete?: string) => (
     <Field id={`ai-${k}`} label={label} error={errors[k]}>
-      <Input id={`ai-${k}`} type={type} autoComplete={autoComplete} className="h-11" value={values[k]} aria-invalid={!!errors[k]} onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))} />
+      {type === "password" ? (
+        <PasswordInput id={`ai-${k}`} autoComplete={autoComplete} className="h-11" value={values[k]} aria-invalid={!!errors[k]} onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))} />
+      ) : (
+        <Input id={`ai-${k}`} type={type} autoComplete={autoComplete} className="h-11" value={values[k]} aria-invalid={!!errors[k]} onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))} />
+      )}
     </Field>
   );
 

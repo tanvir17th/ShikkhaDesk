@@ -12,6 +12,7 @@ import { Field } from "@/components/app/page";
 import { LangToggle, ThemeSwitcher } from "@/components/shell/controls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useZodForm } from "@/lib/client/form";
@@ -110,10 +111,9 @@ export function LoginForm() {
               />
             </Field>
             <Field id="password" label={t("password")} error={form.errors.password}>
-              <Input
+              <PasswordInput
                 id="password"
                 name="password"
-                type="password"
                 autoComplete="current-password"
                 className="h-11"
                 value={form.values.password ?? ""}

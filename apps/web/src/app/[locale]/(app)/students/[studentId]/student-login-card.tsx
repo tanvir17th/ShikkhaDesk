@@ -9,7 +9,7 @@ import { ErrorBlock, Field, LoadingBlock, Section, toastError } from "@/componen
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
@@ -88,7 +88,7 @@ function ResetDialog({ studentId, name, a, onClose, onDone }: { studentId: strin
             </RadioGroup>
             {mode === "custom" && (
               <Field id="sl-custom" label={t("tempPassword")} hint={t("passwordHint")}>
-                <Input id="sl-custom" autoComplete="off" className="font-mono" value={custom} onChange={(e) => setCustom(e.target.value)} />
+                <PasswordInput id="sl-custom" autoComplete="off" defaultVisible className="font-mono" value={custom} onChange={(e) => setCustom(e.target.value)} />
               </Field>
             )}
             <Label className="font-normal"><Switch checked={must} onCheckedChange={setMust} /> {t("forceChange")}</Label>

@@ -14,6 +14,7 @@ M = {
   "reference": ("Reference", "রেফারেন্স"), "signOut": ("Sign out", "সাইন আউট"), "saved": ("Saved", "সংরক্ষিত হয়েছে"),
   "view": ("View", "দেখুন"), "yes": ("Yes", "হ্যাঁ"), "no": ("No", "না"), "previous": ("Previous page", "আগের পৃষ্ঠা"), "nextPage": ("Next page", "পরের পৃষ্ঠা"),
   "showing": ("{from}–{to} of {total}", "{total} এর মধ্যে {from}–{to}"), "required": ("Required", "আবশ্যক"),
+  "showPassword": ("Show password", "পাসওয়ার্ড দেখান"), "hidePassword": ("Hide password", "পাসওয়ার্ড লুকান"),
  },
  "auth": {
   "title": ("Sign in to ShikkhaDesk", "শিক্ষাডেস্কে সাইন ইন করুন"),

@@ -569,7 +569,9 @@
     "previous": "Previous page",
     "nextPage": "Next page",
     "showing": "{from}–{to} of {total}",
-    "required": "Required"
+    "required": "Required",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "auth": {
     "title": "Sign in to ShikkhaDesk",

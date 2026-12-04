@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { changePasswordSchema } from "@shikkhadesk/shared";
 import { Field } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { api, ApiError } from "@/lib/client/api";
 import { useZodForm } from "@/lib/client/form";
 
@@ -40,7 +40,7 @@ export function ChangePasswordForm({ onDone }: { onDone?: () => Promise<void> | 
   };
   const field = (k: "currentPassword" | "newPassword", auto: string) => (
     <Field id={k} label={t(k)} error={form.errors[k]}>
-      <Input id={k} name={k} type="password" autoComplete={auto} className="h-11" value={form.values[k] ?? ""} aria-invalid={!!form.errors[k]} onChange={(e) => form.set(k, e.target.value)} />
+      <PasswordInput id={k} name={k} autoComplete={auto} className="h-11" value={form.values[k] ?? ""} aria-invalid={!!form.errors[k]} onChange={(e) => form.set(k, e.target.value)} />
     </Field>
   );
   return (
@@ -49,7 +49,7 @@ export function ChangePasswordForm({ onDone }: { onDone?: () => Promise<void> | 
       {field("currentPassword", "current-password")}
       {field("newPassword", "new-password")}
       <Field id="repeat" label={t("repeatPassword")} error={mismatch ? t("passwordMismatch") : undefined}>
-        <Input id="repeat" type="password" autoComplete="new-password" className="h-11" value={repeat} aria-invalid={mismatch} onChange={(e) => setRepeat(e.target.value)} />
+        <PasswordInput id="repeat" autoComplete="new-password" className="h-11" value={repeat} aria-invalid={mismatch} onChange={(e) => setRepeat(e.target.value)} />
       </Field>
       <Button type="submit" size="touch" className="w-full" disabled={pending || !repeat || mismatch}>{pending && <Loader2 className="animate-spin" />} {t("changePassword")}</Button>
     </form>
